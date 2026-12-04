@@ -1,0 +1,51 @@
+CREATE DATABASE IF NOT EXISTS financenote CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE financenote;
+
+CREATE TABLE pengguna (
+  id_user INT AUTO_INCREMENT PRIMARY KEY,
+  username VARCHAR(50) NOT NULL UNIQUE,
+  nama_user VARCHAR(100) NOT NULL,
+  password VARCHAR(255) NOT NULL,
+  tanggal_daftar DATE NOT NULL DEFAULT (CURRENT_DATE)
+) ENGINE=InnoDB;
+
+CREATE TABLE kategori (
+  id_kategori INT AUTO_INCREMENT PRIMARY KEY,
+  id_user INT NOT NULL,
+  nama_kategori VARCHAR(50) NOT NULL,
+  CONSTRAINT fk_kategori_pengguna FOREIGN KEY (id_user)
+    REFERENCES pengguna(id_user) ON DELETE CASCADE,
+  UNIQUE KEY uq_kategori_user_nama (id_user, nama_kategori)
+) ENGINE=InnoDB;
+
+CREATE TABLE transaksi (
+  id_transaksi INT AUTO_INCREMENT PRIMARY KEY,
+  id_user INT NOT NULL,
+  id_kategori INT NOT NULL,
+  jenis ENUM('pemasukan','pengeluaran') NOT NULL,
+  nominal DECIMAL(15,2) NOT NULL,
+  tanggal DATE NOT NULL,
+  keterangan VARCHAR(200) NULL,
+  CONSTRAINT fk_transaksi_pengguna FOREIGN KEY (id_user)
+    REFERENCES pengguna(id_user) ON DELETE CASCADE,
+  CONSTRAINT fk_transaksi_kategori FOREIGN KEY (id_kategori)
+    REFERENCES kategori(id_kategori) ON DELETE RESTRICT,
+  INDEX idx_transaksi_user_tanggal (id_user, tanggal)
+) ENGINE=InnoDB;
+
+CREATE TABLE riwayat (
+  id_riwayat INT AUTO_INCREMENT PRIMARY KEY,
+  id_user INT NOT NULL,
+  id_kategori INT NULL,
+  id_transaksi INT NULL,
+  aksi ENUM('tambah','ubah','hapus','tambah_kategori') NOT NULL,
+  detail VARCHAR(255) NOT NULL,
+  tanggal DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_riwayat_pengguna FOREIGN KEY (id_user)
+    REFERENCES pengguna(id_user) ON DELETE CASCADE,
+  CONSTRAINT fk_riwayat_kategori FOREIGN KEY (id_kategori)
+    REFERENCES kategori(id_kategori) ON DELETE SET NULL,
+  CONSTRAINT fk_riwayat_transaksi FOREIGN KEY (id_transaksi)
+    REFERENCES transaksi(id_transaksi) ON DELETE SET NULL,
+  INDEX idx_riwayat_user_tanggal (id_user, tanggal)
+) ENGINE=InnoDB;
