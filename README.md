@@ -54,5 +54,3 @@ financenote/
 - Riwayat diberi `id_user`, `aksi`, dan `detail`; foreign key transaksi/kategori memakai `ON DELETE SET NULL` agar jejak riwayat tetap tersimpan saat transaksi dihapus.
 - Kategori yang sudah dipakai transaksi tidak dapat dihapus agar relasi transaksi tetap valid.
 
-## Catatan pengujian sebelum dikumpulkan
-Uji daftar akun, username duplikat, login benar/salah, akses dashboard tanpa login, logout, tambah/edit/hapus transaksi, validasi nominal, kategori yang dipakai transaksi, dan pemisahan data antar pengguna. Periksa juga tampilan pada mobile, tablet, dan desktop.
