@@ -333,15 +333,21 @@ unset($_SESSION['flash']);
           </div>
 
           <section class="panel">
-            <h3>Tambah kategori</h3>
+            <h3><?= $editCategory ? 'Ubah kategori' : 'Tambah kategori' ?></h3>
             <form id="categoryForm" method="post" action="index.php?page=categories" class="inline-form" data-validate="category">
               <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-              <input type="hidden" name="action" value="create">
+              <input type="hidden" name="action" value="save">
+              <input type="hidden" name="id_kategori" value="<?= (int)($editCategory['id_kategori'] ?? 0) ?>">
               <div class="cat-field">
                 <label for="cat-nama" class="field-label">Nama kategori</label>
-                <input id="cat-nama" type="text" name="nama_kategori" maxlength="50" placeholder="Contoh: Makan, Gaji, Transportasi" required>
+                <input id="cat-nama" type="text" name="nama_kategori" maxlength="50" value="<?= e($editCategory['nama_kategori'] ?? '') ?>" placeholder="Contoh: Makan, Gaji, Transportasi" required>
               </div>
-              <button type="submit" class="btn btn-primary">Tambah</button>
+              <div class="cat-actions">
+                <button type="submit" class="btn btn-primary"><?= $editCategory ? 'Simpan perubahan' : 'Tambah' ?></button>
+                <?php if ($editCategory): ?>
+                  <a class="btn btn-light" href="index.php?page=categories">Batal</a>
+                <?php endif; ?>
+              </div>
               <p class="form-feedback" role="alert" hidden></p>
             </form>
           </section>
@@ -358,16 +364,19 @@ unset($_SESSION['flash']);
                       <strong><?= e($c['nama_kategori']) ?></strong>
                       <small><?= (int)$c['jumlah_transaksi'] ?> transaksi</small>
                     </div>
-                    <?php if ((int)$c['jumlah_transaksi'] === 0): ?>
-                      <form method="post" action="index.php?page=categories" class="confirm-form" data-confirm="Hapus kategori?">
-                        <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-                        <input type="hidden" name="action" value="delete">
-                        <input type="hidden" name="id_kategori" value="<?= (int)$c['id_kategori'] ?>">
-                        <button type="submit" class="text-danger">Hapus</button>
-                      </form>
-                    <?php else: ?>
-                      <small class="muted">Digunakan</small>
-                    <?php endif; ?>
+                    <div class="actions">
+                      <a href="index.php?page=categories&amp;edit=<?= (int)$c['id_kategori'] ?>">Edit</a>
+                      <?php if ((int)$c['jumlah_transaksi'] === 0): ?>
+                        <form method="post" action="index.php?page=categories" class="confirm-form" data-confirm="Hapus kategori?">
+                          <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                          <input type="hidden" name="action" value="delete">
+                          <input type="hidden" name="id_kategori" value="<?= (int)$c['id_kategori'] ?>">
+                          <button type="submit" class="text-danger">Hapus</button>
+                        </form>
+                      <?php else: ?>
+                        <small class="muted">Digunakan</small>
+                      <?php endif; ?>
+                    </div>
                   </div>
                 <?php endforeach; ?>
               </div>

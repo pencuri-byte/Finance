@@ -628,6 +628,11 @@ tbody tr:last-child td {
   width: 100%;
 }
 
+.cat-actions {
+  display: flex;
+  gap: 9px;
+}
+
 .category-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -652,6 +657,10 @@ tbody tr:last-child td {
   font-size: 11px;
   color: var(--muted);
   margin-top: 5px;
+}
+
+.category-item .actions small {
+  margin-top: 0;
 }
 
 .actions {
