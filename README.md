@@ -40,18 +40,3 @@ financenote/
 4. Periksa konfigurasi username/password MySQL di `backend/config/database.php`.
 5. Buka `http://localhost/financenote/` (atau `http://financenote.test/` pada Laragon).
 6. Pilih **Daftar sekarang**, buat akun, lalu login menggunakan username dan password.
-
-## Dokumentasi API
-- **Endpoint:** `GET /api/chart.php`
-- **Tujuan:** Mengambil ringkasan pemasukan dan pengeluaran 6 bulan terakhir milik user yang login.
-- **Autentikasi:** Wajib login (session `user_id`), mengembalikan `401` jika belum login.
-- **Response sukses (`200`):**
-  ```json
-  {
-    "success": true,
-    "message": "Data grafik berhasil diambil.",
-    "data": [{ "bulan": "2026-12", "pemasukan": "1000000.00", "pengeluaran": "250000.00" }]
-  }
-  ```
-- **Response error (`401`/`405`/`500`):** `{ "success": false, "message": "...", "data": null }`
-- **Client:** `frontend/assets/js/app.js` (`loadChart()` menggunakan `fetch()`).
