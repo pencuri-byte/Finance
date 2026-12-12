@@ -156,6 +156,56 @@ h3 {
   font-weight: 700;
 }
 
+.otp-input {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 8px;
+}
+
+.otp-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.otp-inline-action {
+  margin: 0;
+}
+
+.btn-link {
+  border: 0;
+  background: none;
+  color: var(--blue);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.btn-link.muted {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 7px;
+}
+
+.form-stack .label-row label {
+  margin-top: 0;
+}
+
+.forgot-link {
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* 03. App Layout & Sidebar (Mobile-First) */
 .brand {
   display: flex;
@@ -615,6 +665,14 @@ tbody tr:last-child td {
   flex-direction: row;
   gap: 9px;
   margin-top: 7px;
+}
+
+.account-form {
+  max-width: 460px;
+}
+
+.account-form .form-actions {
+  margin-top: 8px;
 }
 
 .inline-form {

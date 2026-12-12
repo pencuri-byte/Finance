@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/config/env.php';
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -37,6 +39,16 @@ function require_login(): void {
     if (empty($_SESSION['user_id'])) {
         redirect('index.php?page=login');
     }
+}
+
+function mask_email(string $email): string {
+    $parts = explode('@', $email, 2);
+    if (count($parts) !== 2) {
+        return $email;
+    }
+    [$local, $domain] = $parts;
+    $visible = mb_strlen($local) <= 2 ? mb_substr($local, 0, 1) : mb_substr($local, 0, 2);
+    return $visible . '***@' . $domain;
 }
 
 function log_activity(PDO $pdo, int $userId, ?int $categoryId, ?int $transactionId,

@@ -48,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const password = form.querySelector('#login-password');
         if (username && username.value.trim() === '') {
           event.preventDefault();
-          showFeedback(username, 'Username wajib diisi.');
+          showFeedback(username, 'Username atau email wajib diisi.');
           return;
         }
         if (password && password.value === '') {
@@ -58,6 +58,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (mode === 'register') {
         const nama = form.querySelector('#reg-nama');
         const username = form.querySelector('#reg-username');
+        const email = form.querySelector('#reg-email');
         const password = form.querySelector('#reg-password');
         if (nama && nama.value.trim() === '') {
           event.preventDefault();
@@ -69,9 +70,58 @@ document.addEventListener('DOMContentLoaded', () => {
           showFeedback(username, 'Username wajib diisi.');
           return;
         }
+        const emailVal = email ? email.value.trim() : '';
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+          event.preventDefault();
+          showFeedback(email, 'Masukkan alamat email yang valid.');
+          return;
+        }
         if (password && password.value.length < 8) {
           event.preventDefault();
           showFeedback(password, 'Password minimal 8 karakter.');
+        }
+      } else if (mode === 'otp') {
+        const otpCode = form.querySelector('#otp-code');
+        const otpVal = otpCode ? otpCode.value.trim() : '';
+        if (!/^\d{6}$/.test(otpVal)) {
+          event.preventDefault();
+          showFeedback(otpCode, 'Kode OTP harus berupa 6 digit angka.');
+        }
+      } else if (mode === 'forgot') {
+        const identifier = form.querySelector('#forgot-identifier');
+        if (identifier && identifier.value.trim() === '') {
+          event.preventDefault();
+          showFeedback(identifier, 'Email atau username wajib diisi.');
+        }
+      } else if (mode === 'reset') {
+        const newPass = form.querySelector('#reset-password');
+        const confirmPass = form.querySelector('#reset-confirm');
+        if (newPass && newPass.value.length < 8) {
+          event.preventDefault();
+          showFeedback(newPass, 'Password baru minimal 8 karakter.');
+          return;
+        }
+        if (confirmPass && newPass && confirmPass.value !== newPass.value) {
+          event.preventDefault();
+          showFeedback(confirmPass, 'Konfirmasi password baru tidak cocok.');
+        }
+      } else if (mode === 'change-password') {
+        const currentPass = form.querySelector('#acc-current-password');
+        const newPass = form.querySelector('#acc-new-password');
+        const confirmPass = form.querySelector('#acc-confirm-password');
+        if (currentPass && currentPass.value === '') {
+          event.preventDefault();
+          showFeedback(currentPass, 'Password saat ini wajib diisi.');
+          return;
+        }
+        if (newPass && newPass.value.length < 8) {
+          event.preventDefault();
+          showFeedback(newPass, 'Password baru minimal 8 karakter.');
+          return;
+        }
+        if (confirmPass && newPass && confirmPass.value !== newPass.value) {
+          event.preventDefault();
+          showFeedback(confirmPass, 'Konfirmasi password baru tidak cocok.');
         }
       } else if (mode === 'transaction') {
         const kategori = form.querySelector('#tx-kategori');

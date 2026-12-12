@@ -4,9 +4,25 @@ USE financenote;
 CREATE TABLE pengguna (
   id_user INT AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(50) NOT NULL UNIQUE,
+  email VARCHAR(120) NULL UNIQUE,
   nama_user VARCHAR(100) NOT NULL,
   password VARCHAR(255) NOT NULL,
+  is_verified TINYINT(1) NOT NULL DEFAULT 0,
   tanggal_daftar DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+CREATE TABLE otp_codes (
+  id_otp INT AUTO_INCREMENT PRIMARY KEY,
+  id_user INT NOT NULL,
+  email_tujuan VARCHAR(120) NOT NULL,
+  otp_hash VARCHAR(255) NOT NULL,
+  tujuan ENUM('register','reset_password','login','bind_email') NOT NULL,
+  percobaan TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  expired_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_otp_pengguna FOREIGN KEY (id_user)
+    REFERENCES pengguna(id_user) ON DELETE CASCADE,
+  INDEX idx_otp_user_tujuan (id_user, tujuan)
 ) ENGINE=InnoDB;
 
 CREATE TABLE kategori (

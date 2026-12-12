@@ -2,8 +2,8 @@
 require_once __DIR__ . '/backend/helpers.php';
 
 $page = $_GET['page'] ?? (isset($_SESSION['user_id']) ? 'dashboard' : 'login');
-$validPages = ['login', 'register', 'logout', 'dashboard', 'transactions', 'categories', 'history'];
-$publicPages = ['login', 'register'];
+$validPages = ['login', 'register', 'otp', 'forgot_password', 'reset_password', 'logout', 'dashboard', 'transactions', 'categories', 'history', 'account'];
+$publicPages = ['login', 'register', 'otp', 'forgot_password', 'reset_password'];
 
 if (!in_array($page, $validPages, true)) {
     $_SESSION['flash'] = 'Halaman tidak ditemukan.';
@@ -17,7 +17,7 @@ if (in_array($page, $publicPages, true) && isset($_SESSION['user_id'])) {
     redirect('index.php?page=dashboard');
 }
 
-if (in_array($page, ['login', 'register', 'logout'], true)) {
+if (in_array($page, ['login', 'register', 'otp', 'forgot_password', 'reset_password', 'logout'], true)) {
     require __DIR__ . '/backend/controllers/auth.php';
 } elseif ($page === 'dashboard') {
     require __DIR__ . '/backend/controllers/dashboard.php';
@@ -27,6 +27,8 @@ if (in_array($page, ['login', 'register', 'logout'], true)) {
     require __DIR__ . '/backend/controllers/categories.php';
 } elseif ($page === 'history') {
     require __DIR__ . '/backend/controllers/history.php';
+} elseif ($page === 'account') {
+    require __DIR__ . '/backend/controllers/account.php';
 }
 
 $flash = $_SESSION['flash'] ?? '';
@@ -56,34 +58,107 @@ unset($_SESSION['flash']);
     <section class="auth-panel">
       <div class="auth-card">
         <div class="brand"><span class="brand-mark">F</span> FinanceNote</div>
-        <h2><?= $page === 'login' ? 'Selamat datang kembali!' : 'Buat akun baru' ?></h2>
-        <p class="muted"><?= $page === 'login' ? 'Masuk untuk melihat catatan keuanganmu.' : 'Daftar untuk mulai mengelola keuangan.' ?></p>
+        <?php
+          if ($page === 'login') {
+              $authHeading = 'Selamat datang kembali!';
+              $authSub = 'Masuk untuk melihat catatan keuanganmu.';
+          } elseif ($page === 'register') {
+              $authHeading = 'Buat akun baru';
+              $authSub = 'Daftar untuk mulai mengelola keuangan.';
+          } elseif ($page === 'forgot_password') {
+              $authHeading = 'Lupa password';
+              $authSub = 'Masukkan email atau username akunmu untuk menerima kode OTP reset password.';
+          } elseif ($page === 'reset_password') {
+              $authHeading = 'Buat password baru';
+              $authSub = 'Masukkan password baru untuk akun ' . e((string)($resetSession['username'] ?? '')) . '.';
+          } else {
+              $isResetOtp = (($pending['purpose'] ?? '') === 'reset_password');
+              $authHeading = $isResetOtp ? 'Verifikasi OTP reset password' : 'Verifikasi kode OTP';
+              $authSub = 'Masukkan 6 digit kode OTP yang dikirim ke ' . mask_email((string)($pending['email'] ?? '')) . '.';
+          }
+        ?>
+        <h2><?= e($authHeading) ?></h2>
+        <p class="muted"><?= e($authSub) ?></p>
         <?php if ($flash): ?><div class="alert"><?= e($flash) ?></div><?php endif; ?>
 
         <?php if ($page === 'login'): ?>
           <form id="loginForm" method="post" action="index.php?page=login" class="form-stack" data-validate="login">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-            <label for="login-username">Username</label>
-            <input id="login-username" name="username" type="text" maxlength="50" placeholder="Masukkan username" required autocomplete="username">
-            <label for="login-password">Password</label>
+            <label for="login-username">Username atau Email</label>
+            <input id="login-username" name="username" type="text" maxlength="120" placeholder="Masukkan username atau email" required autocomplete="username">
+            <div class="label-row">
+              <label for="login-password">Password</label>
+              <a class="forgot-link" href="index.php?page=forgot_password">Lupa password?</a>
+            </div>
             <input id="login-password" name="password" type="password" placeholder="Masukkan password" required autocomplete="current-password">
             <p class="form-feedback" role="alert" hidden></p>
             <button type="submit" class="btn btn-primary btn-full">Masuk</button>
           </form>
           <p class="auth-switch">Belum punya akun? <a href="index.php?page=register">Daftar sekarang</a></p>
-        <?php else: ?>
+        <?php elseif ($page === 'register'): ?>
           <form id="registerForm" method="post" action="index.php?page=register" class="form-stack" data-validate="register">
             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
             <label for="reg-nama">Nama lengkap</label>
             <input id="reg-nama" name="nama_user" type="text" maxlength="100" required placeholder="Nama kamu">
             <label for="reg-username">Username</label>
             <input id="reg-username" name="username" type="text" maxlength="50" required placeholder="Buat username">
+            <label for="reg-email">Email</label>
+            <input id="reg-email" name="email" type="email" maxlength="120" required placeholder="nama@email.com" autocomplete="email">
             <label for="reg-password">Password</label>
             <input id="reg-password" name="password" type="password" minlength="8" required placeholder="Minimal 8 karakter">
             <p class="form-feedback" role="alert" hidden></p>
             <button type="submit" class="btn btn-primary btn-full">Buat akun</button>
           </form>
           <p class="auth-switch">Sudah punya akun? <a href="index.php?page=login">Login</a></p>
+        <?php elseif ($page === 'forgot_password'): ?>
+          <form id="forgotForm" method="post" action="index.php?page=forgot_password" class="form-stack" data-validate="forgot">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <label for="forgot-identifier">Email atau Username</label>
+            <input id="forgot-identifier" name="identifier" type="text" maxlength="120" required placeholder="Masukkan email atau username" autocomplete="username">
+            <p class="form-feedback" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary btn-full">Kirim kode OTP</button>
+          </form>
+          <p class="auth-switch">Ingat password? <a href="index.php?page=login">Kembali ke Login</a></p>
+        <?php elseif ($page === 'reset_password'): ?>
+          <form id="resetForm" method="post" action="index.php?page=reset_password" class="form-stack" data-validate="reset">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <label for="reset-password">Password baru</label>
+            <input id="reset-password" name="password" type="password" minlength="8" required placeholder="Minimal 8 karakter" autocomplete="new-password">
+            <label for="reset-confirm">Konfirmasi password baru</label>
+            <input id="reset-confirm" name="password_confirm" type="password" minlength="8" required placeholder="Ulangi password baru" autocomplete="new-password">
+            <p class="form-feedback" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary btn-full">Simpan password baru</button>
+          </form>
+          <div class="otp-meta">
+            <form method="post" action="index.php?page=reset_password" class="otp-inline-action">
+              <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+              <input type="hidden" name="action" value="cancel_reset">
+              <button type="submit" class="btn-link muted">Batal dan kembali ke Login</button>
+            </form>
+          </div>
+        <?php else: ?>
+          <form id="otpForm" method="post" action="index.php?page=otp" class="form-stack" data-validate="otp">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="action" value="verify">
+            <label for="otp-code">Kode OTP (6 digit)</label>
+            <input id="otp-code" class="otp-input" name="otp_code" type="text" inputmode="numeric" pattern="[0-9]{6}" minlength="6" maxlength="6" placeholder="000000" required autocomplete="one-time-code">
+            <p class="form-feedback" role="alert" hidden></p>
+            <button type="submit" class="btn btn-primary btn-full">
+              <?= (($pending['purpose'] ?? '') === 'reset_password') ? 'Verifikasi kode OTP' : 'Verifikasi &amp; Masuk' ?>
+            </button>
+          </form>
+          <div class="otp-meta">
+            <form method="post" action="index.php?page=otp" class="otp-inline-action">
+              <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+              <input type="hidden" name="action" value="resend">
+              <button type="submit" class="btn-link">Kirim ulang OTP</button>
+            </form>
+            <form method="post" action="index.php?page=otp" class="otp-inline-action">
+              <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+              <input type="hidden" name="action" value="cancel">
+              <button type="submit" class="btn-link muted">Batal</button>
+            </form>
+          </div>
         <?php endif; ?>
       </div>
     </section>
@@ -98,6 +173,7 @@ unset($_SESSION['flash']);
         <a class="<?= $page === 'transactions' ? 'active' : '' ?>" href="index.php?page=transactions">&#8644; <span>Transaksi</span></a>
         <a class="<?= $page === 'categories' ? 'active' : '' ?>" href="index.php?page=categories">&#9636; <span>Kategori</span></a>
         <a class="<?= $page === 'history' ? 'active' : '' ?>" href="index.php?page=history">&#9719; <span>Riwayat</span></a>
+        <a class="<?= $page === 'account' ? 'active' : '' ?>" href="index.php?page=account">&#9881; <span>Ubah Password</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="user-mini">
@@ -419,6 +495,33 @@ unset($_SESSION['flash']);
                 </table>
               </div>
             <?php endif; ?>
+          </section>
+
+        <?php elseif ($page === 'account'): ?>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">KEAMANAN AKUN</p>
+              <h1>Ubah Password</h1>
+              <p class="muted">Perbarui password akun <?= e($accountUser['nama_user'] ?? '') ?> (@<?= e($accountUser['username'] ?? '') ?>).</p>
+            </div>
+          </div>
+
+          <section class="panel">
+            <h3>Reset password akun</h3>
+            <p class="muted">Email terdaftar: <strong><?= e($accountUser['email'] ?: '-') ?></strong></p>
+            <form id="changePasswordForm" method="post" action="index.php?page=account" class="form-stack account-form" data-validate="change-password">
+              <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+              <label for="acc-current-password">Password saat ini</label>
+              <input id="acc-current-password" name="current_password" type="password" required placeholder="Masukkan password saat ini" autocomplete="current-password">
+              <label for="acc-new-password">Password baru</label>
+              <input id="acc-new-password" name="new_password" type="password" minlength="8" required placeholder="Minimal 8 karakter" autocomplete="new-password">
+              <label for="acc-confirm-password">Konfirmasi password baru</label>
+              <input id="acc-confirm-password" name="password_confirm" type="password" minlength="8" required placeholder="Ulangi password baru" autocomplete="new-password">
+              <p class="form-feedback" role="alert" hidden></p>
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Simpan password baru</button>
+              </div>
+            </form>
           </section>
         <?php endif; ?>
       </div>
