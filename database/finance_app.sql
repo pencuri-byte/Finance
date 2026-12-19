@@ -7,6 +7,7 @@ CREATE TABLE pengguna (
   email VARCHAR(120) NULL UNIQUE,
   nama_user VARCHAR(100) NOT NULL,
   foto_profil VARCHAR(255) NULL DEFAULT NULL,
+  batas_budget DECIMAL(15,2) NULL DEFAULT NULL,
   password VARCHAR(255) NOT NULL,
   is_verified TINYINT(1) NOT NULL DEFAULT 0,
   tanggal_daftar DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -30,6 +31,7 @@ CREATE TABLE kategori (
   id_kategori INT AUTO_INCREMENT PRIMARY KEY,
   id_user INT NOT NULL,
   nama_kategori VARCHAR(50) NOT NULL,
+  batas_anggaran DECIMAL(15,2) NULL DEFAULT NULL,
   CONSTRAINT fk_kategori_pengguna FOREIGN KEY (id_user)
     REFERENCES pengguna(id_user) ON DELETE CASCADE,
   UNIQUE KEY uq_kategori_user_nama (id_user, nama_kategori)

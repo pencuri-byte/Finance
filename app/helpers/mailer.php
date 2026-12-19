@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/helpers.php';
+require_once __DIR__ . '/functions.php';
 
 function find_ca_bundle(): ?string {
     $certLocations = function_exists('openssl_get_cert_locations') ? openssl_get_cert_locations() : [];

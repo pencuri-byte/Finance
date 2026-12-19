@@ -68,4 +68,4 @@ function env(string $key, ?string $default = null): ?string {
     return $default;
 }
 
-load_env(__DIR__ . '/../../.env');
+load_env(dirname(__DIR__, 2) . '/.env');

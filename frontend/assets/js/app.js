@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const syncThemeButtons = () => {
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     themeButtons.forEach((btn) => {
-      btn.textContent = isDark ? '☀ Mode Terang  ' : '🌙 Mode Gelap';
+      btn.textContent = isDark ? '☀ Mode Terang' : '🌙 Mode Gelap';
       btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
     });
   };
@@ -49,6 +49,117 @@ document.addEventListener('DOMContentLoaded', () => {
     if (catInput) {
       catInput.focus();
     }
+  }
+
+  // Live Budget Preview di Form Transaksi
+  const txForm = document.getElementById('transactionForm');
+  const txBudgetHint = document.getElementById('txBudgetHint');
+  const formatRupiah = (val) => {
+    const num = Math.round(Number(val) || 0);
+    return 'Rp ' + num.toLocaleString('id-ID');
+  };
+
+  if (txForm && txBudgetHint) {
+    const txJenis = txForm.querySelector('#tx-jenis');
+    const txKategori = txForm.querySelector('#tx-kategori');
+    const txNominal = txForm.querySelector('#tx-nominal');
+    const txTanggal = txForm.querySelector('#tx-tanggal');
+
+    const updateBudgetPreview = () => {
+      txBudgetHint.hidden = true;
+      txBudgetHint.className = 'budget-live-hint full-field';
+      txBudgetHint.textContent = '';
+
+      if (!txJenis || txJenis.value !== 'pengeluaran') {
+        return;
+      }
+      const currentMonth = txForm.dataset.currentMonth || '';
+      const txMonth = txTanggal && txTanggal.value ? txTanggal.value.slice(0, 7) : '';
+      if (!currentMonth || txMonth !== currentMonth) {
+        return;
+      }
+
+      const amount = txNominal ? Number(txNominal.value) : 0;
+      if (Number.isNaN(amount) || amount <= 0) {
+        return;
+      }
+
+      const editCat = txForm.dataset.editCategory || '0';
+      const editType = txForm.dataset.editType || '';
+      const editAmount = Number(txForm.dataset.editAmount || '0');
+      const editMonth = txForm.dataset.editMonth || '';
+      const isEditingCurrentExpense = (editType === 'pengeluaran' && editMonth === currentMonth);
+
+      const messages = [];
+      let level = 'ok';
+
+      if (txKategori && txKategori.selectedIndex >= 0) {
+        const opt = txKategori.options[txKategori.selectedIndex];
+        const catBudget = Number(opt.dataset.budget || '0');
+        let catSpent = Number(opt.dataset.spent || '0');
+        if (isEditingCurrentExpense && opt.value === editCat) {
+          catSpent = Math.max(0, catSpent - editAmount);
+        }
+        if (catBudget > 0) {
+          const projected = catSpent + amount;
+          const pct = (projected / catBudget) * 100;
+          if (projected > catBudget) {
+            level = 'danger';
+            messages.push(
+              `Budget kategori "${opt.textContent.trim()}" akan terlampaui sebesar ${formatRupiah(projected - catBudget)} (${Math.round(pct)}%).`
+            );
+          } else if (pct >= 80) {
+            if (level !== 'danger') {
+              level = 'warn';
+            }
+            messages.push(
+              `Budget kategori "${opt.textContent.trim()}" akan mencapai ${Math.round(pct)}% (sisa ${formatRupiah(catBudget - projected)}).`
+            );
+          } else {
+            messages.push(
+              `Sisa budget kategori "${opt.textContent.trim()}" setelah transaksi ini: ${formatRupiah(catBudget - projected)}.`
+            );
+          }
+        }
+      }
+
+      const totalBudget = Number(txForm.dataset.totalBudget || '0');
+      let totalSpent = Number(txForm.dataset.totalSpent || '0');
+      if (isEditingCurrentExpense) {
+        totalSpent = Math.max(0, totalSpent - editAmount);
+      }
+      if (totalBudget > 0) {
+        const projectedTotal = totalSpent + amount;
+        const totalPct = (projectedTotal / totalBudget) * 100;
+        if (projectedTotal > totalBudget) {
+          level = 'danger';
+          messages.push(
+            `Total pengeluaran bulan ini akan melebihi budget bulanan sebesar ${formatRupiah(projectedTotal - totalBudget)} (${Math.round(totalPct)}%).`
+          );
+        } else if (totalPct >= 80) {
+          if (level !== 'danger') {
+            level = 'warn';
+          }
+          messages.push(
+            `Total pengeluaran bulan ini akan mencapai ${Math.round(totalPct)}% budget bulanan (sisa ${formatRupiah(totalBudget - projectedTotal)}).`
+          );
+        }
+      }
+
+      if (messages.length > 0) {
+        txBudgetHint.textContent = messages.join(' ');
+        txBudgetHint.classList.add(`hint-${level}`);
+        txBudgetHint.hidden = false;
+      }
+    };
+
+    [txJenis, txKategori, txNominal, txTanggal].forEach((el) => {
+      if (el) {
+        el.addEventListener('input', updateBudgetPreview);
+        el.addEventListener('change', updateBudgetPreview);
+      }
+    });
+    updateBudgetPreview();
   }
 
   const photoInput = document.getElementById('acc-photo');
@@ -245,10 +356,40 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       } else if (mode === 'category') {
         const namaKategori = form.querySelector('#cat-nama');
+        const catBudget = form.querySelector('#cat-budget');
         const value = namaKategori ? namaKategori.value.trim() : '';
         if (value === '' || value.length > 50) {
           event.preventDefault();
           showFeedback(namaKategori, 'Nama kategori wajib diisi (maksimal 50 karakter).');
+          return;
+        }
+        if (catBudget && catBudget.value.trim() !== '') {
+          const bVal = Number(catBudget.value);
+          if (Number.isNaN(bVal) || bVal < 0) {
+            event.preventDefault();
+            showFeedback(catBudget, 'Budget kategori harus berupa angka 0 atau lebih.');
+          }
+        }
+      } else if (mode === 'budget-total') {
+        const totalInput = form.querySelector('#total-budget-input');
+        if (totalInput && totalInput.value.trim() !== '') {
+          const val = Number(totalInput.value);
+          if (Number.isNaN(val) || val < 0) {
+            event.preventDefault();
+            showFeedback(totalInput, 'Target total budget harus berupa angka 0 atau lebih.');
+          }
+        }
+      } else if (mode === 'budget-categories') {
+        const inputs = form.querySelectorAll('input[type="number"]');
+        for (const inp of inputs) {
+          if (inp.value.trim() !== '') {
+            const val = Number(inp.value);
+            if (Number.isNaN(val) || val < 0) {
+              event.preventDefault();
+              showFeedback(inp, 'Semua nilai budget kategori harus berupa angka 0 atau lebih.');
+              return;
+            }
+          }
         }
       }
     });
@@ -256,11 +397,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const chart = document.getElementById('financeChart');
   if (chart && chart.dataset.api) {
-    loadChart(chart);
+    loadChart(chart, formatRupiah);
   }
 });
 
-async function loadChart(chart) {
+async function loadChart(chart, formatRupiah) {
   try {
     const response = await fetch(chart.dataset.api, {
       headers: { Accept: 'application/json' }
@@ -291,20 +432,23 @@ async function loadChart(chart) {
     );
 
     rows.forEach((row) => {
-      const group = document.createElement('div');
-      group.className = 'chart-group';
-      group.title = String(row.bulan || '');
-
       const incomeVal = Number(row.pemasukan) || 0;
       const expenseVal = Number(row.pengeluaran) || 0;
+      const monthTitle = String(row.label || row.bulan || '');
+
+      const group = document.createElement('div');
+      group.className = 'chart-group';
+      group.title = `${monthTitle} — Masuk: ${formatRupiah(incomeVal)} | Keluar: ${formatRupiah(expenseVal)}`;
 
       const incomeBar = document.createElement('div');
       incomeBar.className = 'bar income';
-      incomeBar.style.height = `${Math.max(2, (incomeVal / max) * 150)}px`;
+      incomeBar.style.height = `${Math.max(3, (incomeVal / max) * 150)}px`;
+      incomeBar.title = `Pemasukan ${monthTitle}: ${formatRupiah(incomeVal)}`;
 
       const expenseBar = document.createElement('div');
       expenseBar.className = 'bar expense';
-      expenseBar.style.height = `${Math.max(2, (expenseVal / max) * 150)}px`;
+      expenseBar.style.height = `${Math.max(3, (expenseVal / max) * 150)}px`;
+      expenseBar.title = `Pengeluaran ${monthTitle}: ${formatRupiah(expenseVal)}`;
 
       const monthLabel = document.createElement('span');
       monthLabel.className = 'chart-month';
