@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+frontend/assets/uploads/avatars/*
+!frontend/assets/uploads/avatars/.gitkeep
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+*.log

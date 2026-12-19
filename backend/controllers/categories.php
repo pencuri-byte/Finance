@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers.php';
 require_login();
+sync_user_session($pdo);
 
 $userId = (int)$_SESSION['user_id'];
 
