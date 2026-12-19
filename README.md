@@ -50,6 +50,8 @@ financenote/
 3. Jalankan Apache dan MySQL/MariaDB.
 4. Buka phpMyAdmin (`http://localhost/phpmyadmin`), lalu impor `database/finance_app.sql` (atau `database/migration_otp.sql` jika database lama sudah ada).
 5. Buka `http://localhost/financenote/` (atau `http://financenote.test/` pada Laragon).
+
+5. Buka `http://localhost/financenote/` (atau `http://financenote.test/` pada Laragon).
 6. **Fitur utama:**
    - **Daftar & OTP**: mengisi form daftar lalu verifikasi OTP 6 digit dari email.
    - **Login**: masuk langsung ke Dashboard menggunakan username/email dan password tanpa OTP ulang (untuk akun yang sudah terverifikasi).
