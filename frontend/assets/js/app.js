@@ -7,6 +7,77 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const themeButtons = document.querySelectorAll('[data-theme-toggle]');
+  const syncThemeButtons = () => {
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    themeButtons.forEach((btn) => {
+      btn.textContent = isDark ? '☀ Mode Terang  ' : '🌙 Mode Gelap';
+      btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+    });
+  };
+  syncThemeButtons();
+
+  themeButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nextDark = document.documentElement.getAttribute('data-theme') !== 'dark';
+      if (nextDark) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+      try {
+        localStorage.setItem('financenote_theme', nextDark ? 'dark' : 'light');
+      } catch (e) {}
+      syncThemeButtons();
+    });
+  });
+
+  const txKategoriSelect = document.getElementById('tx-kategori');
+  if (txKategoriSelect) {
+    txKategoriSelect.addEventListener('change', () => {
+      if (txKategoriSelect.value === '__add_new__') {
+        const addUrl = txKategoriSelect.dataset.addUrl || 'index.php?page=categories&focus=1';
+        txKategoriSelect.value = '';
+        window.location.href = addUrl;
+      }
+    });
+  }
+
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get('page') === 'categories' && urlParams.get('focus') === '1') {
+    const catInput = document.getElementById('cat-nama');
+    if (catInput) {
+      catInput.focus();
+    }
+  }
+
+  const photoInput = document.getElementById('acc-photo');
+  const avatarPreviewWrap = document.getElementById('avatarPreviewWrap');
+  if (photoInput && avatarPreviewWrap) {
+    photoInput.addEventListener('change', () => {
+      const file = photoInput.files && photoInput.files[0];
+      if (!file || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const src = e.target && typeof e.target.result === 'string' ? e.target.result : '';
+        if (!src) {
+          return;
+        }
+        avatarPreviewWrap.textContent = '';
+        const box = document.createElement('div');
+        box.className = 'avatar avatar-lg has-photo';
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = 'Preview foto profil';
+        box.appendChild(img);
+        avatarPreviewWrap.appendChild(box);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   document.querySelectorAll('.confirm-form').forEach((form) => {
     form.addEventListener('submit', (event) => {
       const msg = form.dataset.confirm || 'Yakin ingin melanjutkan tindakan ini?';
@@ -48,7 +119,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const password = form.querySelector('#login-password');
         if (username && username.value.trim() === '') {
           event.preventDefault();
-          showFeedback(username, 'Username wajib diisi.');
+          showFeedback(username, 'Username atau email wajib diisi.');
           return;
         }
         if (password && password.value === '') {
@@ -58,6 +129,7 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (mode === 'register') {
         const nama = form.querySelector('#reg-nama');
         const username = form.querySelector('#reg-username');
+        const email = form.querySelector('#reg-email');
         const password = form.querySelector('#reg-password');
         if (nama && nama.value.trim() === '') {
           event.preventDefault();
@@ -69,16 +141,89 @@ document.addEventListener('DOMContentLoaded', () => {
           showFeedback(username, 'Username wajib diisi.');
           return;
         }
+        const emailVal = email ? email.value.trim() : '';
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+          event.preventDefault();
+          showFeedback(email, 'Masukkan alamat email yang valid.');
+          return;
+        }
         if (password && password.value.length < 8) {
           event.preventDefault();
           showFeedback(password, 'Password minimal 8 karakter.');
+        }
+      } else if (mode === 'otp') {
+        const otpCode = form.querySelector('#otp-code');
+        const otpVal = otpCode ? otpCode.value.trim() : '';
+        if (!/^\d{6}$/.test(otpVal)) {
+          event.preventDefault();
+          showFeedback(otpCode, 'Kode OTP harus berupa 6 digit angka.');
+        }
+      } else if (mode === 'forgot') {
+        const identifier = form.querySelector('#forgot-identifier');
+        if (identifier && identifier.value.trim() === '') {
+          event.preventDefault();
+          showFeedback(identifier, 'Email atau username wajib diisi.');
+        }
+      } else if (mode === 'reset') {
+        const newPass = form.querySelector('#reset-password');
+        const confirmPass = form.querySelector('#reset-confirm');
+        if (newPass && newPass.value.length < 8) {
+          event.preventDefault();
+          showFeedback(newPass, 'Password baru minimal 8 karakter.');
+          return;
+        }
+        if (confirmPass && newPass && confirmPass.value !== newPass.value) {
+          event.preventDefault();
+          showFeedback(confirmPass, 'Konfirmasi password baru tidak cocok.');
+        }
+      } else if (mode === 'profile-name') {
+        const namaInput = form.querySelector('#acc-nama');
+        const val = namaInput ? namaInput.value.trim() : '';
+        if (val === '' || val.length > 100) {
+          event.preventDefault();
+          showFeedback(namaInput, 'Nama lengkap wajib diisi (maksimal 100 karakter).');
+        }
+      } else if (mode === 'profile-photo') {
+        const fileInput = form.querySelector('#acc-photo');
+        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+        if (!file) {
+          event.preventDefault();
+          showFeedback(fileInput, 'Pilih file foto profil terlebih dahulu.');
+          return;
+        }
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+          event.preventDefault();
+          showFeedback(fileInput, 'Format foto harus JPG, PNG, atau WebP.');
+          return;
+        }
+        if (file.size > 2 * 1024 * 1024) {
+          event.preventDefault();
+          showFeedback(fileInput, 'Ukuran foto maksimal 2 MB.');
+        }
+      } else if (mode === 'change-password') {
+        const currentPass = form.querySelector('#acc-current-password');
+        const newPass = form.querySelector('#acc-new-password');
+        const confirmPass = form.querySelector('#acc-confirm-password');
+        if (currentPass && currentPass.value === '') {
+          event.preventDefault();
+          showFeedback(currentPass, 'Password saat ini wajib diisi.');
+          return;
+        }
+        if (newPass && newPass.value.length < 8) {
+          event.preventDefault();
+          showFeedback(newPass, 'Password baru minimal 8 karakter.');
+          return;
+        }
+        if (confirmPass && newPass && confirmPass.value !== newPass.value) {
+          event.preventDefault();
+          showFeedback(confirmPass, 'Konfirmasi password baru tidak cocok.');
         }
       } else if (mode === 'transaction') {
         const kategori = form.querySelector('#tx-kategori');
         const nominal = form.querySelector('#tx-nominal');
         const tanggal = form.querySelector('#tx-tanggal');
         const keterangan = form.querySelector('#tx-keterangan');
-        if (kategori && kategori.value === '') {
+        if (kategori && (kategori.value === '' || kategori.value === '__add_new__')) {
           event.preventDefault();
           showFeedback(kategori, 'Kategori harus dipilih.');
           return;

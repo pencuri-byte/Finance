@@ -1,10 +1,12 @@
 <?php
 declare(strict_types=1);
 
-$host = 'localhost';
-$db   = 'financenote';
-$user = 'root';
-$pass = ''; // Sesuaikan jika MySQL kamu memakai password.
+require_once __DIR__ . '/env.php';
+
+$host = env('DB_HOST', 'localhost');
+$db   = env('DB_NAME', 'financenote');
+$user = env('DB_USER', 'root');
+$pass = env('DB_PASS', '');
 
 try {
     $pdo = new PDO(
@@ -18,5 +20,5 @@ try {
         ]
     );
 } catch (PDOException $e) {
-    exit('Koneksi database gagal. Periksa backend/config/database.php dan pastikan MySQL aktif.');
+    exit('Koneksi database gagal. Periksa konfigurasi .env / backend/config/database.php dan pastikan MySQL aktif.');
 }
