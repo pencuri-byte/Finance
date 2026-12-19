@@ -49,6 +49,6 @@ try {
     echo json_encode([
         'success' => false,
         'message' => 'Gagal mengambil data grafik.',
-        'data' => null
+        'data' => null  
     ]);
 }

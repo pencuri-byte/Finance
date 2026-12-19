@@ -77,6 +77,7 @@ $page = $_GET['page'] ?? 'login';
 
 if (in_array($page, ['login', 'register', 'otp', 'forgot_password', 'reset_password'], true)) {
     ensure_otp_schema($pdo);
+    ensure_profile_schema($pdo);
 }
 
 if ($page === 'register' && $_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -146,7 +147,7 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $stmt = $pdo->prepare(
-        'SELECT id_user, nama_user, username, email, password, is_verified
+        'SELECT id_user, nama_user, username, email, foto_profil, password, is_verified
          FROM pengguna
          WHERE username = ? OR email = ?
          LIMIT 1'
@@ -178,11 +179,14 @@ if ($page === 'login' && $_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('index.php?page=otp');
     }
 
+    seed_default_categories($pdo, $userId);
     unset($_SESSION['otp_pending'], $_SESSION['reset_verified']);
     session_regenerate_id(true);
     $_SESSION['user_id'] = $userId;
     $_SESSION['username'] = $user['username'];
     $_SESSION['nama_user'] = $user['nama_user'];
+    $_SESSION['foto_profil'] = $user['foto_profil'] ?: null;
+    $_SESSION['_categories_seeded'] = true;
     redirect('index.php?page=dashboard');
 }
 
@@ -334,11 +338,14 @@ if ($page === 'otp') {
             $clearOtp = $pdo->prepare('DELETE FROM otp_codes WHERE id_user = ?');
             $clearOtp->execute([$userId]);
 
+            seed_default_categories($pdo, $userId);
             unset($_SESSION['otp_pending']);
             session_regenerate_id(true);
             $_SESSION['user_id'] = $userId;
             $_SESSION['username'] = $pending['username'];
             $_SESSION['nama_user'] = $pending['nama_user'];
+            $_SESSION['foto_profil'] = null;
+            $_SESSION['_categories_seeded'] = true;
             redirect('index.php?page=dashboard');
         }
     }

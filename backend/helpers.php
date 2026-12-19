@@ -59,3 +59,104 @@ function log_activity(PDO $pdo, int $userId, ?int $categoryId, ?int $transaction
     );
     $stmt->execute([$userId, $categoryId, $transactionId, $action, $detail]);
 }
+
+function default_categories(): array {
+    return [
+        'Gaji',
+        'Bonus',
+        'Makan & Minum',
+        'Transportasi',
+        'Belanja',
+        'Tagihan & Utilitas',
+        'Pendidikan',
+        'Kesehatan',
+        'Hiburan',
+        'Tabungan',
+    ];
+}
+
+function ensure_profile_schema(PDO $pdo): void {
+    if (!empty($_SESSION['_profile_schema_ok'])) {
+        return;
+    }
+
+    try {
+        $colPhoto = $pdo->query("SHOW COLUMNS FROM pengguna LIKE 'foto_profil'")->fetch();
+        if (!$colPhoto) {
+            $pdo->exec('ALTER TABLE pengguna ADD COLUMN foto_profil VARCHAR(255) NULL DEFAULT NULL AFTER nama_user');
+        }
+        $_SESSION['_profile_schema_ok'] = true;
+    } catch (PDOException $e) {
+        // Ignore if table or permissions are unavailable in current context.
+    }
+}
+
+function seed_default_categories(PDO $pdo, int $userId): void {
+    $catCount = $pdo->prepare('SELECT COUNT(*) FROM kategori WHERE id_user = ?');
+    $catCount->execute([$userId]);
+    if ((int)$catCount->fetchColumn() > 0) {
+        return;
+    }
+
+    $histCount = $pdo->prepare("SELECT COUNT(*) FROM riwayat WHERE id_user = ? AND aksi = 'tambah_kategori'");
+    $histCount->execute([$userId]);
+    if ((int)$histCount->fetchColumn() > 0) {
+        return;
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $ins = $pdo->prepare('INSERT INTO kategori (id_user, nama_kategori) VALUES (?, ?)');
+        foreach (default_categories() as $catName) {
+            $ins->execute([$userId, $catName]);
+        }
+        log_activity($pdo, $userId, null, null, 'tambah_kategori', 'Menyiapkan kategori bawaan awal');
+        $pdo->commit();
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
+}
+
+function sync_user_session(PDO $pdo): void {
+    if (empty($_SESSION['user_id'])) {
+        return;
+    }
+
+    $userId = (int)$_SESSION['user_id'];
+    ensure_profile_schema($pdo);
+
+    if (empty($_SESSION['_categories_seeded'])) {
+        seed_default_categories($pdo, $userId);
+        $_SESSION['_categories_seeded'] = true;
+    }
+
+    if (!array_key_exists('foto_profil', $_SESSION)) {
+        $stmt = $pdo->prepare('SELECT nama_user, username, foto_profil FROM pengguna WHERE id_user = ? LIMIT 1');
+        $stmt->execute([$userId]);
+        $row = $stmt->fetch();
+        if ($row) {
+            $_SESSION['nama_user'] = $row['nama_user'];
+            $_SESSION['username'] = $row['username'];
+            $_SESSION['foto_profil'] = $row['foto_profil'] ?: null;
+        } else {
+            $_SESSION['foto_profil'] = null;
+        }
+    }
+}
+
+function render_avatar(?string $photoPath, ?string $namaUser, string $extraClass = ''): string {
+    $cls = 'avatar' . ($extraClass !== '' ? ' ' . $extraClass : '');
+    $cleanName = trim((string)$namaUser);
+    $initial = strtoupper(mb_substr($cleanName !== '' ? $cleanName : 'U', 0, 1));
+
+    if (is_string($photoPath) && $photoPath !== '' && str_starts_with($photoPath, 'frontend/assets/uploads/avatars/')) {
+        $fullPath = __DIR__ . '/../' . $photoPath;
+        if (is_file($fullPath)) {
+            return '<div class="' . e($cls) . ' has-photo"><img src="' . e($photoPath) . '" alt="Foto profil ' . e($cleanName !== '' ? $cleanName : 'User') . '"></div>';
+        }
+    }
+
+    return '<div class="' . e($cls) . '">' . e($initial) . '</div>';
+}

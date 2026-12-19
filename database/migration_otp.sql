@@ -2,6 +2,7 @@ USE financenote;
 
 ALTER TABLE pengguna
   ADD COLUMN email VARCHAR(120) NULL UNIQUE AFTER username,
+  ADD COLUMN foto_profil VARCHAR(255) NULL DEFAULT NULL AFTER nama_user,
   ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER password;
 
 CREATE TABLE IF NOT EXISTS otp_codes (

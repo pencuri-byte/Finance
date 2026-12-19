@@ -2,7 +2,20 @@
 require_once __DIR__ . '/backend/helpers.php';
 
 $page = $_GET['page'] ?? (isset($_SESSION['user_id']) ? 'dashboard' : 'login');
-$validPages = ['login', 'register', 'otp', 'forgot_password', 'reset_password', 'logout', 'dashboard', 'transactions', 'categories', 'history', 'account'];
+$validPages = [
+    'login',
+    'register',
+    'otp',
+    'forgot_password',
+    'reset_password',
+    'logout',
+    'dashboard',
+    'transactions',
+    'categories',
+    'history',
+    'settings',
+    'account',
+];
 $publicPages = ['login', 'register', 'otp', 'forgot_password', 'reset_password'];
 
 if (!in_array($page, $validPages, true)) {
@@ -27,12 +40,13 @@ if (in_array($page, ['login', 'register', 'otp', 'forgot_password', 'reset_passw
     require __DIR__ . '/backend/controllers/categories.php';
 } elseif ($page === 'history') {
     require __DIR__ . '/backend/controllers/history.php';
-} elseif ($page === 'account') {
+} elseif (in_array($page, ['settings', 'account'], true)) {
     require __DIR__ . '/backend/controllers/account.php';
 }
 
 $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
+$isSettingsPage = in_array($page, ['settings', 'account'], true);
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -40,6 +54,17 @@ unset($_SESSION['flash']);
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FinanceNote - Catatan Keuangan</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('financenote_theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (!saved && prefersDark)) {
+          document.documentElement.setAttribute('data-theme', 'dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <link rel="stylesheet" href="frontend/assets/css/style.css">
 </head>
 <body class="<?= in_array($page, $publicPages, true) ? 'auth-body' : '' ?>">
@@ -56,6 +81,9 @@ unset($_SESSION['flash']);
     </section>
 
     <section class="auth-panel">
+      <div class="auth-theme-bar">
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Ganti mode gelap atau terang">Mode Gelap</button>
+      </div>
       <div class="auth-card">
         <div class="brand"><span class="brand-mark">F</span> FinanceNote</div>
         <?php
@@ -173,15 +201,16 @@ unset($_SESSION['flash']);
         <a class="<?= $page === 'transactions' ? 'active' : '' ?>" href="index.php?page=transactions">&#8644; <span>Transaksi</span></a>
         <a class="<?= $page === 'categories' ? 'active' : '' ?>" href="index.php?page=categories">&#9636; <span>Kategori</span></a>
         <a class="<?= $page === 'history' ? 'active' : '' ?>" href="index.php?page=history">&#9719; <span>Riwayat</span></a>
-        <a class="<?= $page === 'account' ? 'active' : '' ?>" href="index.php?page=account">&#9881; <span>Ubah Password</span></a>
+        <a class="<?= $isSettingsPage ? 'active' : '' ?>" href="index.php?page=settings">&#9881; <span>Pengaturan</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="user-mini">
-          <div class="avatar"><?= e(strtoupper(substr($_SESSION['nama_user'] ?? 'U', 0, 1))) ?></div>
-          <div>
+          <?= render_avatar($_SESSION['foto_profil'] ?? null, $_SESSION['nama_user'] ?? 'U') ?>
+          <div class="user-mini-info">
             <strong><?= e($_SESSION['nama_user'] ?? '') ?></strong>
             <small>@<?= e($_SESSION['username'] ?? '') ?></small>
           </div>
+          <a class="icon-btn settings-gear<?= $isSettingsPage ? ' active' : '' ?>" href="index.php?page=settings" aria-label="Pengaturan profil" title="Pengaturan profil">&#9881;</a>
         </div>
         <a class="logout-link" href="index.php?page=logout">&#8618; Keluar</a>
       </div>
@@ -190,9 +219,16 @@ unset($_SESSION['flash']);
     <main class="main-area">
       <header class="topbar">
         <button type="button" class="menu-toggle" id="menuToggle" aria-label="Buka menu navigasi">&#9776;</button>
-        <div>
-          <span class="muted">Catatan Keuangan Pribadi</span>
-          <strong><?= e($_SESSION['nama_user'] ?? '') ?></strong>
+        <div class="topbar-actions">
+          <button type="button" class="theme-toggle" data-theme-toggle aria-label="Ganti mode gelap atau terang">Mode Gelap</button>
+          <div class="topbar-profile">
+            <?= render_avatar($_SESSION['foto_profil'] ?? null, $_SESSION['nama_user'] ?? 'U', 'avatar-sm') ?>
+            <div class="topbar-user">
+              <span class="muted">Catatan Keuangan Pribadi</span>
+              <strong><?= e($_SESSION['nama_user'] ?? '') ?></strong>
+            </div>
+            <a class="icon-btn settings-gear<?= $isSettingsPage ? ' active' : '' ?>" href="index.php?page=settings" aria-label="Pengaturan akun" title="Pengaturan akun">&#9881;</a>
+          </div>
         </div>
       </header>
 
@@ -292,14 +328,14 @@ unset($_SESSION['flash']);
             <div>
               <p class="eyebrow">KELOLA CATATAN</p>
               <h1>Transaksi</h1>
-              <p class="muted">Tambah, ubah, dan hapus pemasukan atau pengeluaran.</p>
+              <p class="muted">Tambah, ubah, cari, dan filter pemasukan atau pengeluaran.</p>
             </div>
           </div>
 
           <section class="panel">
             <h3><?= $edit ? 'Ubah transaksi' : 'Tambah transaksi' ?></h3>
             <?php if (!$categories): ?>
-              <p class="alert">Buat kategori terlebih dahulu di menu Kategori.</p>
+              <p class="alert">Kategori masih kosong. Tambahkan di menu <a href="index.php?page=categories">Kategori</a> atau pilih opsi tambah di dropdown.</p>
             <?php endif; ?>
             <form id="transactionForm" method="post" action="index.php?page=transactions" class="transaction-form" data-validate="transaction">
               <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -316,13 +352,14 @@ unset($_SESSION['flash']);
 
               <div>
                 <label for="tx-kategori">Kategori</label>
-                <select id="tx-kategori" name="id_kategori" required>
+                <select id="tx-kategori" name="id_kategori" required data-add-url="index.php?page=categories&amp;focus=1">
                   <option value="">Pilih kategori</option>
                   <?php foreach ($categories as $c): ?>
                     <option value="<?= (int)$c['id_kategori'] ?>" <?= (int)($edit['id_kategori'] ?? 0) === (int)$c['id_kategori'] ? 'selected' : '' ?>>
                       <?= e($c['nama_kategori']) ?>
                     </option>
                   <?php endforeach; ?>
+                  <option value="__add_new__">+ Tambah kategori baru...</option>
                 </select>
               </div>
 
@@ -344,9 +381,7 @@ unset($_SESSION['flash']);
               <p class="form-feedback full-field" role="alert" hidden></p>
 
               <div class="full-field form-actions">
-                <button type="submit" class="btn btn-primary" <?= !$categories ? 'disabled' : '' ?>>
-                  <?= $edit ? 'Simpan perubahan' : 'Simpan transaksi' ?>
-                </button>
+                <button type="submit" class="btn btn-primary"><?= $edit ? 'Simpan perubahan' : 'Simpan transaksi' ?></button>
                 <?php if ($edit): ?>
                   <a class="btn btn-light" href="index.php?page=transactions">Batal</a>
                 <?php endif; ?>
@@ -356,11 +391,94 @@ unset($_SESSION['flash']);
 
           <section class="panel">
             <div class="panel-head">
-              <h3>Daftar transaksi</h3>
+              <div>
+                <h3>Daftar transaksi</h3>
+                <p class="muted"><?= e($periodLabel) ?></p>
+              </div>
               <span class="muted"><?= count($transactions) ?> catatan</span>
             </div>
+
+            <div class="period-tabs" role="navigation" aria-label="Filter periode transaksi">
+              <?php
+                $periodOptions = [
+                    'semua' => 'Semua',
+                    'harian' => 'Harian',
+                    'mingguan' => 'Mingguan',
+                    'bulanan' => 'Bulanan',
+                ];
+                foreach ($periodOptions as $pKey => $pLabel):
+                    $tabQuery = http_build_query([
+                        'page' => 'transactions',
+                        'periode' => $pKey,
+                        'q' => $q,
+                        'jenis_filter' => $jenisFilter,
+                        'kategori_filter' => $kategoriFilter > 0 ? $kategoriFilter : '',
+                        'tanggal_acuan' => $tanggalAcuan,
+                        'bulan_acuan' => $bulanAcuan,
+                    ]);
+              ?>
+                <a class="period-tab<?= $periode === $pKey ? ' active' : '' ?>" href="index.php?<?= e($tabQuery) ?>"><?= e($pLabel) ?></a>
+              <?php endforeach; ?>
+            </div>
+
+            <form id="txFilterForm" method="get" action="index.php" class="filter-bar">
+              <input type="hidden" name="page" value="transactions">
+              <input type="hidden" name="periode" value="<?= e($periode) ?>">
+
+              <div class="filter-field filter-search">
+                <label for="filter-q" class="field-label">Cari transaksi</label>
+                <input id="filter-q" name="q" type="search" maxlength="100" value="<?= e($q) ?>" placeholder="Cari keterangan atau kategori...">
+              </div>
+
+              <div class="filter-field">
+                <label for="filter-jenis" class="field-label">Jenis</label>
+                <select id="filter-jenis" name="jenis_filter">
+                  <option value="semua" <?= $jenisFilter === 'semua' ? 'selected' : '' ?>>Semua jenis</option>
+                  <option value="pemasukan" <?= $jenisFilter === 'pemasukan' ? 'selected' : '' ?>>Pemasukan</option>
+                  <option value="pengeluaran" <?= $jenisFilter === 'pengeluaran' ? 'selected' : '' ?>>Pengeluaran</option>
+                </select>
+              </div>
+
+              <div class="filter-field">
+                <label for="filter-kategori" class="field-label">Kategori</label>
+                <select id="filter-kategori" name="kategori_filter">
+                  <option value="">Semua kategori</option>
+                  <?php foreach ($categories as $c): ?>
+                    <option value="<?= (int)$c['id_kategori'] ?>" <?= $kategoriFilter === (int)$c['id_kategori'] ? 'selected' : '' ?>>
+                      <?= e($c['nama_kategori']) ?>
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+
+              <?php if (in_array($periode, ['harian', 'mingguan'], true)): ?>
+                <div class="filter-field">
+                  <label for="filter-date" class="field-label"><?= $periode === 'harian' ? 'Tanggal' : 'Akhir minggu' ?></label>
+                  <input id="filter-date" name="tanggal_acuan" type="date" value="<?= e($tanggalAcuan) ?>">
+                </div>
+              <?php elseif ($periode === 'bulanan'): ?>
+                <div class="filter-field">
+                  <label for="filter-month" class="field-label">Bulan</label>
+                  <input id="filter-month" name="bulan_acuan" type="month" value="<?= e($bulanAcuan) ?>">
+                </div>
+              <?php endif; ?>
+
+              <div class="filter-actions">
+                <button type="submit" class="btn btn-primary">Terapkan</button>
+                <?php if ($hasActiveFilter): ?>
+                  <a class="btn btn-light" href="index.php?page=transactions">Reset</a>
+                <?php endif; ?>
+              </div>
+            </form>
+
+            <div class="filter-summary">
+              <span>Pemasukan: <strong class="green"><?= rupiah($filteredSummary['pemasukan']) ?></strong></span>
+              <span>Pengeluaran: <strong class="red"><?= rupiah($filteredSummary['pengeluaran']) ?></strong></span>
+              <span>Selisih: <strong class="<?= $filteredSummary['selisih'] >= 0 ? 'green' : 'red' ?>"><?= rupiah($filteredSummary['selisih']) ?></strong></span>
+            </div>
+
             <?php if (!$transactions): ?>
-              <p class="empty-state">Belum ada transaksi.</p>
+              <p class="empty-state"><?= $hasActiveFilter ? 'Tidak ada transaksi yang cocok dengan pencarian atau filter.' : 'Belum ada transaksi.' ?></p>
             <?php else: ?>
               <div class="table-wrap">
                 <table>
@@ -381,7 +499,9 @@ unset($_SESSION['flash']);
                         <td><?= e($t['keterangan'] ?: '-') ?></td>
                         <td><?= e($t['nama_kategori']) ?></td>
                         <td><?= e(ucfirst($t['jenis'])) ?></td>
-                        <td><?= rupiah($t['nominal']) ?></td>
+                        <td class="<?= $t['jenis'] === 'pemasukan' ? 'green' : 'red' ?>">
+                          <?= $t['jenis'] === 'pemasukan' ? '+' : '-' ?><?= rupiah($t['nominal']) ?>
+                        </td>
                         <td class="actions">
                           <a href="index.php?page=transactions&amp;edit=<?= (int)$t['id_transaksi'] ?>">Edit</a>
                           <form method="post" action="index.php?page=transactions" class="confirm-form" data-confirm="Hapus transaksi ini?">
@@ -497,32 +617,81 @@ unset($_SESSION['flash']);
             <?php endif; ?>
           </section>
 
-        <?php elseif ($page === 'account'): ?>
+        <?php elseif ($isSettingsPage): ?>
           <div class="page-heading">
             <div>
-              <p class="eyebrow">KEAMANAN AKUN</p>
-              <h1>Ubah Password</h1>
-              <p class="muted">Perbarui password akun <?= e($accountUser['nama_user'] ?? '') ?> (@<?= e($accountUser['username'] ?? '') ?>).</p>
+              <p class="eyebrow">PENGATURAN AKUN</p>
+              <h1>Pengaturan Profil &amp; Keamanan</h1>
+              <p class="muted">Kelola foto profil, nama tampilan, dan password akunmu.</p>
             </div>
           </div>
 
-          <section class="panel">
-            <h3>Reset password akun</h3>
-            <p class="muted">Email terdaftar: <strong><?= e($accountUser['email'] ?: '-') ?></strong></p>
-            <form id="changePasswordForm" method="post" action="index.php?page=account" class="form-stack account-form" data-validate="change-password">
-              <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
-              <label for="acc-current-password">Password saat ini</label>
-              <input id="acc-current-password" name="current_password" type="password" required placeholder="Masukkan password saat ini" autocomplete="current-password">
-              <label for="acc-new-password">Password baru</label>
-              <input id="acc-new-password" name="new_password" type="password" minlength="8" required placeholder="Minimal 8 karakter" autocomplete="new-password">
-              <label for="acc-confirm-password">Konfirmasi password baru</label>
-              <input id="acc-confirm-password" name="password_confirm" type="password" minlength="8" required placeholder="Ulangi password baru" autocomplete="new-password">
-              <p class="form-feedback" role="alert" hidden></p>
-              <div class="form-actions">
-                <button type="submit" class="btn btn-primary">Simpan password baru</button>
+          <div class="settings-grid">
+            <section class="panel">
+              <h3>Foto profil</h3>
+              <div class="photo-card-head">
+                <div id="avatarPreviewWrap">
+                  <?= render_avatar($accountUser['foto_profil'] ?? null, $accountUser['nama_user'] ?? 'U', 'avatar-lg') ?>
+                </div>
+                <div>
+                  <strong><?= e($accountUser['nama_user'] ?? '') ?></strong>
+                  <p class="muted">@<?= e($accountUser['username'] ?? '') ?> &middot; <?= e($accountUser['email'] ?: '-') ?></p>
+                </div>
               </div>
-            </form>
-          </section>
+
+              <form id="photoForm" method="post" action="index.php?page=settings" enctype="multipart/form-data" class="form-stack" data-validate="profile-photo">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="action" value="update_photo">
+                <label for="acc-photo">Pilih foto baru (JPG, PNG, WebP, maks 2 MB)</label>
+                <input id="acc-photo" name="foto_profil" type="file" accept="image/jpeg,image/png,image/webp" required>
+                <p class="form-feedback" role="alert" hidden></p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Simpan foto</button>
+                </div>
+              </form>
+
+              <?php if (!empty($accountUser['foto_profil'])): ?>
+                <form method="post" action="index.php?page=settings" class="confirm-form photo-delete-form" data-confirm="Hapus foto profil saat ini?">
+                  <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                  <input type="hidden" name="action" value="delete_photo">
+                  <button type="submit" class="btn btn-light">Hapus foto</button>
+                </form>
+              <?php endif; ?>
+            </section>
+
+            <section class="panel">
+              <h3>Ganti nama</h3>
+              <p class="muted">Nama ini ditampilkan di dashboard dan profil aplikasi.</p>
+              <form id="nameForm" method="post" action="index.php?page=settings" class="form-stack" data-validate="profile-name">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="action" value="update_name">
+                <label for="acc-nama">Nama lengkap</label>
+                <input id="acc-nama" name="nama_user" type="text" maxlength="100" value="<?= e($accountUser['nama_user'] ?? '') ?>" required placeholder="Nama lengkap">
+                <p class="form-feedback" role="alert" hidden></p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Simpan nama</button>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel settings-full">
+              <h3>Ubah password</h3>
+              <form id="changePasswordForm" method="post" action="index.php?page=settings" class="form-stack account-form" data-validate="change-password">
+                <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+                <input type="hidden" name="action" value="update_password">
+                <label for="acc-current-password">Password saat ini</label>
+                <input id="acc-current-password" name="current_password" type="password" required placeholder="Masukkan password saat ini" autocomplete="current-password">
+                <label for="acc-new-password">Password baru</label>
+                <input id="acc-new-password" name="new_password" type="password" minlength="8" required placeholder="Minimal 8 karakter" autocomplete="new-password">
+                <label for="acc-confirm-password">Konfirmasi password baru</label>
+                <input id="acc-confirm-password" name="password_confirm" type="password" minlength="8" required placeholder="Ulangi password baru" autocomplete="new-password">
+                <p class="form-feedback" role="alert" hidden></p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">Simpan password baru</button>
+                </div>
+              </form>
+            </section>
+          </div>
         <?php endif; ?>
       </div>
 

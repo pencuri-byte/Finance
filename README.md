@@ -1,12 +1,12 @@
 # FinanceNote - Catatan Keuangan Pribadi
 
-Aplikasi PHP native + MySQL untuk mencatat pemasukan, pengeluaran, kategori, dan riwayat aktivitas, dilengkapi verifikasi OTP registrasi, Lupa Password / Reset Password via SMTP Gmail, dan Ubah Password akun.
+Aplikasi PHP native + MySQL untuk mencatat pemasukan, pengeluaran, kategori, dan riwayat aktivitas, dilengkapi verifikasi OTP registrasi, Lupa/Reset Password via SMTP Gmail, kategori bawaan siap pakai, pencarian & filter transaksi, dark mode, dan pengaturan profil.
 
 ## Teknologi
-- Frontend: HTML5 semantik, CSS3 (Flexbox, Grid, mobile-first responsive), JavaScript DOM/event/validasi & Fetch API.
+- Frontend: HTML5 semantik, CSS3 (Flexbox, Grid, mobile-first responsive, Dark Mode CSS variables), JavaScript DOM/event/validasi & Fetch API.
 - Backend: PHP native, PDO, session, validasi server, JSON API endpoint, native STARTTLS SMTP client.
 - Database: MySQL/MariaDB.
-- Keamanan: `password_hash`/`password_verify`, OTP hash (`password_hash`) dengan batas percobaan & masa berlaku, konfigurasi rahasia di `.env` (dikecualikan oleh `.gitignore`), prepared statement, escaping output (`htmlspecialchars`), CSRF token, `session_regenerate_id`, proteksi folder/dotfiles via `.htaccess`.
+- Keamanan: `password_hash`/`password_verify`, OTP hash (`password_hash`) dengan batas percobaan & masa berlaku, konfigurasi rahasia di `.env` (dikecualikan oleh `.gitignore`), prepared statement, escaping output (`htmlspecialchars`), CSRF token, `session_regenerate_id`, proteksi upload gambar (`finfo` MIME + `.htaccess`), serta proteksi dotfiles via `.htaccess`.
 
 ## Struktur folder
 ```text
@@ -33,7 +33,10 @@ financenote/
 │   └── migration_otp.sql
 ├── frontend/assets/
 │   ├── css/style.css
-│   └── js/app.js
+│   ├── js/app.js
+│   └── uploads/
+│       ├── .htaccess
+│       └── avatars/
 ├── .env.example
 ├── .gitignore
 ├── .htaccess
@@ -47,11 +50,14 @@ financenote/
 3. Jalankan Apache dan MySQL/MariaDB.
 4. Buka phpMyAdmin (`http://localhost/phpmyadmin`), lalu impor `database/finance_app.sql` (atau `database/migration_otp.sql` jika database lama sudah ada).
 5. Buka `http://localhost/financenote/` (atau `http://financenote.test/` pada Laragon).
-6. **Alur autentikasi:**
-   - **Daftar akun baru**: mengisi form daftar lalu verifikasi OTP 6 digit dari email.
+6. **Fitur utama:**
+   - **Daftar & OTP**: mengisi form daftar lalu verifikasi OTP 6 digit dari email.
    - **Login**: masuk langsung ke Dashboard menggunakan username/email dan password tanpa OTP ulang (untuk akun yang sudah terverifikasi).
    - **Lupa / Reset Password**: klik **Lupa password?** di halaman Login, masukkan email/username, verifikasi OTP dari email, lalu buat password baru.
-   - **Ubah Password**: tersedia di menu sidebar **Ubah Password** setelah login.
+   - **Kategori Siap Pakai & Shortcut**: 10 kategori bawaan otomatis disiapkan untuk akun baru; dari dropdown kategori di halaman Transaksi tersedia opsi `+ Tambah kategori baru...` yang langsung membuka menu Kategori.
+   - **Cari & Filter Transaksi**: tersedia pencarian kata kunci, filter periode **Semua / Harian / Mingguan / Bulanan**, filter jenis & kategori, beserta ringkasan pemasukan, pengeluaran, dan selisih.
+   - **Dark Mode**: tombol **Mode Gelap / Mode Terang** di topbar & halaman autentikasi (tersimpan di `localStorage`).
+   - **Pengaturan Profil (`⚙`)**: akses melalui ikon gear di samping profil atau menu **Pengaturan** untuk **Ganti Foto Profil**, **Ganti Nama**, dan **Ubah Password**.
 
 ## Dokumentasi API
 - **Endpoint:** `GET /api/chart.php`
