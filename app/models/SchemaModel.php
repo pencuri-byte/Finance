@@ -4,10 +4,15 @@ declare(strict_types=1);
 class SchemaModel {
     public static function ensureSchema(PDO $pdo): void {
         static $checkedInRequest = false;
-        if ($checkedInRequest || !empty($_SESSION['_schema_v2_ok'])) {
+        if ($checkedInRequest) {
             return;
         }
         $checkedInRequest = true;
+
+        if (!empty($_SESSION['_schema_v4_ok'])) {
+            self::ensureAdminAccount($pdo);
+            return;
+        }
 
         try {
             $pdo->exec(
@@ -36,6 +41,16 @@ class SchemaModel {
                 $pdo->exec('ALTER TABLE pengguna ADD COLUMN is_verified TINYINT(1) NOT NULL DEFAULT 1 AFTER password');
             }
 
+            $colRole = $pdo->query("SHOW COLUMNS FROM pengguna LIKE 'role'")->fetch();
+            if (!$colRole) {
+                $pdo->exec("ALTER TABLE pengguna ADD COLUMN role ENUM('user','admin') NOT NULL DEFAULT 'user' AFTER password");
+            }
+
+            $colActive = $pdo->query("SHOW COLUMNS FROM pengguna LIKE 'is_active'")->fetch();
+            if (!$colActive) {
+                $pdo->exec('ALTER TABLE pengguna ADD COLUMN is_active TINYINT(1) NOT NULL DEFAULT 1 AFTER is_verified');
+            }
+
             $colPhoto = $pdo->query("SHOW COLUMNS FROM pengguna LIKE 'foto_profil'")->fetch();
             if (!$colPhoto) {
                 $pdo->exec('ALTER TABLE pengguna ADD COLUMN foto_profil VARCHAR(255) NULL DEFAULT NULL AFTER nama_user');
@@ -47,7 +62,12 @@ class SchemaModel {
             }
 
             $colTujuan = $pdo->query("SHOW COLUMNS FROM otp_codes LIKE 'tujuan'")->fetch();
-            if ($colTujuan && stripos((string)($colTujuan['Type'] ?? ''), 'reset_password') === false) {
+            $tujuanType = (string)($colTujuan['Type'] ?? '');
+            if ($colTujuan && (
+                stripos($tujuanType, 'reset_password') === false ||
+                stripos($tujuanType, 'login') === false ||
+                stripos($tujuanType, 'bind_email') === false
+            )) {
                 $pdo->exec("ALTER TABLE otp_codes MODIFY COLUMN tujuan ENUM('register','reset_password','login','bind_email') NOT NULL");
             }
 
@@ -56,9 +76,70 @@ class SchemaModel {
                 $pdo->exec('ALTER TABLE kategori ADD COLUMN batas_anggaran DECIMAL(15,2) NULL DEFAULT NULL AFTER nama_kategori');
             }
 
-            $_SESSION['_schema_v2_ok'] = true;
+            $pdo->exec(
+                "CREATE TABLE IF NOT EXISTS kategori_bawaan (
+                    id_bawaan INT AUTO_INCREMENT PRIMARY KEY,
+                    nama_kategori VARCHAR(50) NOT NULL UNIQUE,
+                    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB"
+            );
+
+            $countDefault = (int)$pdo->query('SELECT COUNT(*) FROM kategori_bawaan')->fetchColumn();
+            if ($countDefault === 0) {
+                $insDefault = $pdo->prepare('INSERT IGNORE INTO kategori_bawaan (nama_kategori) VALUES (?)');
+                foreach (default_categories() as $catName) {
+                    $insDefault->execute([$catName]);
+                }
+            }
+
+            self::ensureAdminAccount($pdo);
+
+            $_SESSION['_schema_v4_ok'] = true;
         } catch (PDOException $e) {
-            // Abaikan bila hak ALTER tidak tersedia di konteks tertentu.
+            // Abaikan bila hak ALTER/CREATE tidak tersedia di konteks tertentu.
+        }
+    }
+
+    public static function ensureAdminAccount(PDO $pdo): void {
+        static $adminCheckedInRequest = false;
+        if ($adminCheckedInRequest) {
+            return;
+        }
+        $adminCheckedInRequest = true;
+
+        try {
+            $existingAdmin = $pdo->query("SELECT id_user FROM pengguna WHERE role = 'admin' LIMIT 1")->fetch();
+            if ($existingAdmin) {
+                return;
+            }
+
+            $adminByUsername = $pdo->prepare('SELECT id_user FROM pengguna WHERE username = ? LIMIT 1');
+            $adminByUsername->execute(['admin']);
+            $adminRow = $adminByUsername->fetch();
+
+            if ($adminRow) {
+                $updAdmin = $pdo->prepare("UPDATE pengguna SET role = 'admin', is_verified = 1, is_active = 1 WHERE id_user = ?");
+                $updAdmin->execute([(int)$adminRow['id_user']]);
+                return;
+            }
+
+            $adminEmail = admin_otp_email();
+            $emailCheck = $pdo->prepare('SELECT id_user FROM pengguna WHERE email = ? LIMIT 1');
+            $emailCheck->execute([$adminEmail]);
+            $dbAdminEmail = $emailCheck->fetch() ? null : $adminEmail;
+
+            $defaultPass = (string)env('ADMIN_DEFAULT_PASSWORD', 'AdminFinance123!');
+            if ($defaultPass === '') {
+                $defaultPass = 'AdminFinance123!';
+            }
+
+            $insAdmin = $pdo->prepare(
+                "INSERT INTO pengguna (username, email, nama_user, password, role, is_verified, is_active)
+                 VALUES ('admin', ?, 'Admin Sistem', ?, 'admin', 1, 1)"
+            );
+            $insAdmin->execute([$dbAdminEmail, password_hash($defaultPass, PASSWORD_DEFAULT)]);
+        } catch (PDOException $e) {
+            // Abaikan bila tabel pengguna belum tersedia atau hak INSERT tidak ada.
         }
     }
 }

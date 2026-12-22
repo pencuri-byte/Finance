@@ -11,6 +11,14 @@ if (!defined('APP_PATH')) {
 require_once APP_PATH . '/config/env.php';
 
 if (session_status() === PHP_SESSION_NONE) {
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => $isHttps,
+    ]);
     session_start();
 }
 
@@ -42,9 +50,36 @@ function verify_csrf(): void {
     }
 }
 
+function admin_otp_email(): string {
+    $configured = strtolower(trim((string)env('ADMIN_OTP_EMAIL', 'sisteminformasicatatankeuangan@gmail.com')));
+    if ($configured === '' || !filter_var($configured, FILTER_VALIDATE_EMAIL)) {
+        return 'sisteminformasicatatankeuangan@gmail.com';
+    }
+    return $configured;
+}
+
+function is_admin(): bool {
+    return !empty($_SESSION['user_id']) && (($_SESSION['role'] ?? 'user') === 'admin');
+}
+
 function require_login(): void {
     if (empty($_SESSION['user_id'])) {
         redirect('index.php?page=login');
+    }
+}
+
+function require_admin(): void {
+    require_login();
+    if (!is_admin()) {
+        set_flash('Akses ditolak. Halaman tersebut khusus Administrator.', 'danger');
+        redirect('index.php?page=dashboard');
+    }
+}
+
+function require_user(): void {
+    require_login();
+    if (is_admin()) {
+        redirect('index.php?page=admin_users');
     }
 }
 
@@ -128,7 +163,14 @@ function format_percent(float $percent, int $decimals = 0): string {
 function render_avatar(?string $photoPath, ?string $namaUser, string $extraClass = ''): string {
     $cls = 'avatar' . ($extraClass !== '' ? ' ' . $extraClass : '');
     $cleanName = trim((string)$namaUser);
-    $initial = strtoupper(mb_substr($cleanName !== '' ? $cleanName : 'U', 0, 1));
+    $words = preg_split('/\s+/', $cleanName, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    if (count($words) >= 2) {
+        $initial = strtoupper(mb_substr($words[0], 0, 1) . mb_substr($words[1], 0, 1));
+    } elseif (count($words) === 1) {
+        $initial = strtoupper(mb_substr($words[0], 0, 1));
+    } else {
+        $initial = 'U';
+    }
 
     if (is_string($photoPath) && $photoPath !== '' && str_starts_with($photoPath, 'frontend/assets/uploads/avatars/')) {
         $fullPath = BASE_PATH . '/' . $photoPath;

@@ -4,7 +4,7 @@ declare(strict_types=1);
 class UserModel {
     public static function findById(PDO $pdo, int $userId): ?array {
         $stmt = $pdo->prepare(
-            'SELECT id_user, username, email, nama_user, foto_profil, batas_budget, password, is_verified, tanggal_daftar
+            'SELECT id_user, username, email, nama_user, foto_profil, batas_budget, password, role, is_verified, is_active, tanggal_daftar
              FROM pengguna
              WHERE id_user = ?
              LIMIT 1'
@@ -17,7 +17,7 @@ class UserModel {
     public static function findByIdentifier(PDO $pdo, string $identifier): ?array {
         $clean = trim($identifier);
         $stmt = $pdo->prepare(
-            'SELECT id_user, username, email, nama_user, foto_profil, batas_budget, password, is_verified
+            'SELECT id_user, username, email, nama_user, foto_profil, batas_budget, password, role, is_verified, is_active
              FROM pengguna
              WHERE username = ? OR email = ?
              LIMIT 1'
@@ -41,8 +41,8 @@ class UserModel {
         string $passwordHash
     ): int {
         $stmt = $pdo->prepare(
-            'INSERT INTO pengguna (username, email, nama_user, password, is_verified)
-             VALUES (?, ?, ?, ?, 0)'
+            'INSERT INTO pengguna (username, email, nama_user, password, role, is_verified, is_active)
+             VALUES (?, ?, ?, ?, \'user\', 0, 1)'
         );
         $stmt->execute([$username, strtolower($email), $nama, $passwordHash]);
         return (int)$pdo->lastInsertId();

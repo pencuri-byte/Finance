@@ -391,9 +391,77 @@ document.addEventListener('DOMContentLoaded', () => {
             }
           }
         }
+      } else if (mode === 'admin-email') {
+        const emailInput = form.querySelector('#admin-new-email');
+        const val = emailInput ? emailInput.value.trim() : '';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+          event.preventDefault();
+          showFeedback(emailInput, 'Masukkan alamat email pemulihan yang valid.');
+        }
+      } else if (mode === 'default-category') {
+        const nameInput = form.querySelector('input[name="nama_kategori"]');
+        const val = nameInput ? nameInput.value.trim() : '';
+        if (val === '' || val.length > 50) {
+          event.preventDefault();
+          showFeedback(nameInput, 'Nama kategori bawaan wajib diisi (maksimal 50 karakter).');
+        }
       }
     });
   });
+
+  // Panel Admin: Buka form Ganti Email pengguna tanpa reload
+  const adminEmailPanel = document.getElementById('adminEmailPanel');
+  const adminEmailUserId = document.getElementById('admin-email-user-id');
+  const adminEmailTargetLabel = document.getElementById('adminEmailTargetLabel');
+  const adminNewEmailInput = document.getElementById('admin-new-email');
+  const cancelAdminEmailBtn = document.getElementById('cancelAdminEmailBtn');
+
+  if (adminEmailPanel && adminEmailUserId && adminNewEmailInput) {
+    document.querySelectorAll('[data-edit-email]').forEach((btn) => {
+      btn.addEventListener('click', (event) => {
+        event.preventDefault();
+        adminEmailUserId.value = btn.dataset.userId || '0';
+        const uName = btn.dataset.userName || '';
+        const uHandle = btn.dataset.username || '';
+        if (adminEmailTargetLabel) {
+          adminEmailTargetLabel.textContent = `Akun: ${uName} (@${uHandle})`;
+        }
+        adminNewEmailInput.value = btn.dataset.userEmail || '';
+        adminEmailPanel.hidden = false;
+        adminEmailPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        adminNewEmailInput.focus();
+      });
+    });
+
+    if (cancelAdminEmailBtn) {
+      cancelAdminEmailBtn.addEventListener('click', (event) => {
+        if (!window.location.search.includes('edit_email=')) {
+          event.preventDefault();
+          adminEmailPanel.hidden = true;
+        }
+      });
+    }
+  }
+
+  // Panel Admin: Toggle form tambah cepat Kategori Bawaan
+  const toggleQuickCatBtn = document.getElementById('toggleQuickCatBtn');
+  const quickCatForm = document.getElementById('quickCatForm');
+  const cancelQuickCatBtn = document.getElementById('cancelQuickCatBtn');
+  const quickCatInput = document.getElementById('quick-cat-nama');
+
+  if (toggleQuickCatBtn && quickCatForm) {
+    toggleQuickCatBtn.addEventListener('click', () => {
+      quickCatForm.hidden = !quickCatForm.hidden;
+      if (!quickCatForm.hidden && quickCatInput) {
+        quickCatInput.focus();
+      }
+    });
+    if (cancelQuickCatBtn) {
+      cancelQuickCatBtn.addEventListener('click', () => {
+        quickCatForm.hidden = true;
+      });
+    }
+  }
 
   const chart = document.getElementById('financeChart');
   if (chart && chart.dataset.api) {

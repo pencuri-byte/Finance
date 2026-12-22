@@ -9,7 +9,9 @@ CREATE TABLE pengguna (
   foto_profil VARCHAR(255) NULL DEFAULT NULL,
   batas_budget DECIMAL(15,2) NULL DEFAULT NULL,
   password VARCHAR(255) NOT NULL,
+  role ENUM('user','admin') NOT NULL DEFAULT 'user',
   is_verified TINYINT(1) NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
   tanggal_daftar DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -68,3 +70,24 @@ CREATE TABLE riwayat (
     REFERENCES transaksi(id_transaksi) ON DELETE SET NULL,
   INDEX idx_riwayat_user_tanggal (id_user, tanggal)
 ) ENGINE=InnoDB;
+
+CREATE TABLE kategori_bawaan (
+  id_bawaan INT AUTO_INCREMENT PRIMARY KEY,
+  nama_kategori VARCHAR(50) NOT NULL UNIQUE,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO kategori_bawaan (nama_kategori) VALUES
+  ('Gaji'),
+  ('Bonus'),
+  ('Makan & Minum'),
+  ('Transportasi'),
+  ('Belanja'),
+  ('Tagihan & Utilitas'),
+  ('Pendidikan'),
+  ('Kesehatan'),
+  ('Hiburan'),
+  ('Tabungan');
+
+INSERT IGNORE INTO pengguna (username, email, nama_user, password, role, is_verified, is_active) VALUES
+  ('admin', 'sisteminformasicatatankeuangan@gmail.com', 'Admin Sistem', '$2y$10$Ql0Qg6IwwwAL1/NgwbmI6.h5JAwPHB9h8x4b2Qyem2ruuE7qKN5GG', 'admin', 1, 1);
