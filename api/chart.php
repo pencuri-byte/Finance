@@ -27,6 +27,16 @@ if (empty($_SESSION['user_id'])) {
     exit;
 }
 
+if (($_SESSION['role'] ?? 'user') !== 'user') {
+    http_response_code(403);
+    echo json_encode([
+        'success' => false,
+        'message' => 'Akses data transaksi pribadi tidak diizinkan untuk akun Administrator.',
+        'data' => null,
+    ]);
+    exit;
+}
+
 try {
     $rows = TransactionModel::getLastSixMonthsSummary($pdo, (int)$_SESSION['user_id']);
     echo json_encode([

@@ -17,10 +17,23 @@ class CategoryModel {
             return;
         }
 
+        $defaults = [];
+        try {
+            $defStmt = $pdo->query('SELECT nama_kategori FROM kategori_bawaan ORDER BY id_bawaan ASC');
+            if ($defStmt) {
+                $defaults = array_values(array_filter(array_map('strval', $defStmt->fetchAll(PDO::FETCH_COLUMN))));
+            }
+        } catch (PDOException $e) {
+            $defaults = [];
+        }
+        if (!$defaults) {
+            $defaults = default_categories();
+        }
+
         try {
             $pdo->beginTransaction();
-            $ins = $pdo->prepare('INSERT INTO kategori (id_user, nama_kategori) VALUES (?, ?)');
-            foreach (default_categories() as $catName) {
+            $ins = $pdo->prepare('INSERT IGNORE INTO kategori (id_user, nama_kategori) VALUES (?, ?)');
+            foreach ($defaults as $catName) {
                 $ins->execute([$userId, $catName]);
             }
             HistoryModel::log($pdo, $userId, null, null, 'tambah_kategori', 'Menyiapkan kategori bawaan awal');

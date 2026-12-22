@@ -7,7 +7,11 @@ require_once APP_PATH . '/models/SchemaModel.php';
 require_once APP_PATH . '/models/UserModel.php';
 require_once APP_PATH . '/models/CategoryModel.php';
 
-$page = (string)($_GET['page'] ?? (isset($_SESSION['user_id']) ? 'dashboard' : 'login'));
+$homePage = isset($_SESSION['user_id'])
+    ? (is_admin() ? 'admin_users' : 'dashboard')
+    : 'login';
+
+$page = (string)($_GET['page'] ?? $homePage);
 $validPages = [
     'login',
     'register',
@@ -22,12 +26,16 @@ $validPages = [
     'history',
     'settings',
     'account',
+    'admin_users',
+    'admin_categories',
+    'admin_settings',
 ];
 $publicPages = ['login', 'register', 'otp', 'forgot_password', 'reset_password'];
+$adminPages = ['admin_users', 'admin_categories', 'admin_settings'];
 
 if (!in_array($page, $validPages, true)) {
     set_flash('Halaman tidak ditemukan.', 'warning');
-    redirect(isset($_SESSION['user_id']) ? 'index.php?page=dashboard' : 'index.php?page=login');
+    redirect('index.php?page=' . $homePage);
 }
 
 if (!in_array($page, $publicPages, true) && $page !== 'logout') {
@@ -35,25 +43,28 @@ if (!in_array($page, $publicPages, true) && $page !== 'logout') {
     SchemaModel::ensureSchema($pdo);
     $userId = (int)$_SESSION['user_id'];
 
-    if (empty($_SESSION['_categories_seeded'])) {
-        CategoryModel::seedDefaultsIfNeeded($pdo, $userId);
-        $_SESSION['_categories_seeded'] = true;
+    $sessionUser = UserModel::findById($pdo, $userId);
+    if (!$sessionUser || (int)($sessionUser['is_active'] ?? 1) === 0) {
+        $_SESSION = [];
+        session_destroy();
+        session_start();
+        set_flash('Sesi berakhir atau akun Anda sedang dinonaktifkan oleh Administrator.', 'danger');
+        redirect('index.php?page=login');
     }
 
-    if (!array_key_exists('foto_profil', $_SESSION)) {
-        $sessionUser = UserModel::findById($pdo, $userId);
-        if ($sessionUser) {
-            $_SESSION['nama_user'] = $sessionUser['nama_user'];
-            $_SESSION['username'] = $sessionUser['username'];
-            $_SESSION['foto_profil'] = $sessionUser['foto_profil'] ?: null;
-        } else {
-            $_SESSION['foto_profil'] = null;
-        }
+    $_SESSION['nama_user'] = $sessionUser['nama_user'];
+    $_SESSION['username'] = $sessionUser['username'];
+    $_SESSION['foto_profil'] = $sessionUser['foto_profil'] ?: null;
+    $_SESSION['role'] = (($sessionUser['role'] ?? 'user') === 'admin') ? 'admin' : 'user';
+
+    if ($_SESSION['role'] === 'user' && empty($_SESSION['_categories_seeded'])) {
+        CategoryModel::seedDefaultsIfNeeded($pdo, $userId);
+        $_SESSION['_categories_seeded'] = true;
     }
 }
 
 if (in_array($page, $publicPages, true) && isset($_SESSION['user_id'])) {
-    redirect('index.php?page=dashboard');
+    redirect('index.php?page=' . (is_admin() ? 'admin_users' : 'dashboard'));
 }
 
 if (in_array($page, ['login', 'register', 'otp', 'forgot_password', 'reset_password', 'logout'], true)) {
@@ -66,22 +77,33 @@ if (in_array($page, ['login', 'register', 'otp', 'forgot_password', 'reset_passw
         'reset_password' => AuthController::resetPassword($pdo),
         'logout' => AuthController::logout(),
     };
-} elseif ($page === 'dashboard') {
-    require_once APP_PATH . '/controllers/DashboardController.php';
-    DashboardController::index($pdo);
-} elseif ($page === 'transactions') {
-    require_once APP_PATH . '/controllers/TransactionController.php';
-    TransactionController::index($pdo);
-} elseif ($page === 'categories') {
-    require_once APP_PATH . '/controllers/CategoryController.php';
-    CategoryController::index($pdo);
-} elseif ($page === 'budgets') {
-    require_once APP_PATH . '/controllers/BudgetController.php';
-    BudgetController::index($pdo);
-} elseif ($page === 'history') {
-    require_once APP_PATH . '/controllers/HistoryController.php';
-    HistoryController::index($pdo);
-} elseif (in_array($page, ['settings', 'account'], true)) {
-    require_once APP_PATH . '/controllers/SettingsController.php';
-    SettingsController::index($pdo);
+} elseif (in_array($page, $adminPages, true)) {
+    require_admin();
+    require_once APP_PATH . '/controllers/AdminController.php';
+    match ($page) {
+        'admin_users' => AdminController::users($pdo),
+        'admin_categories' => AdminController::categories($pdo),
+        'admin_settings' => AdminController::settings($pdo),
+    };
+} else {
+    require_user();
+    if ($page === 'dashboard') {
+        require_once APP_PATH . '/controllers/DashboardController.php';
+        DashboardController::index($pdo);
+    } elseif ($page === 'transactions') {
+        require_once APP_PATH . '/controllers/TransactionController.php';
+        TransactionController::index($pdo);
+    } elseif ($page === 'categories') {
+        require_once APP_PATH . '/controllers/CategoryController.php';
+        CategoryController::index($pdo);
+    } elseif ($page === 'budgets') {
+        require_once APP_PATH . '/controllers/BudgetController.php';
+        BudgetController::index($pdo);
+    } elseif ($page === 'history') {
+        require_once APP_PATH . '/controllers/HistoryController.php';
+        HistoryController::index($pdo);
+    } elseif (in_array($page, ['settings', 'account'], true)) {
+        require_once APP_PATH . '/controllers/SettingsController.php';
+        SettingsController::index($pdo);
+    }
 }
