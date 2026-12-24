@@ -43,6 +43,9 @@ $isSettingsActive = in_array($activePage, ['settings', 'account', 'admin_setting
           </div>
           <a class="icon-btn settings-gear<?= $isSettingsActive ? ' active' : '' ?>" href="<?= e($settingsUrl) ?>" aria-label="<?= $isAdminView ? 'Mengatur akun admin' : 'Pengaturan profil' ?>" title="<?= $isAdminView ? 'Mengatur akun admin' : 'Pengaturan profil' ?>">&#9881;</a>
         </div>
-        <a class="logout-link" href="index.php?page=logout">&#8618; Keluar</a>
+        <form method="post" action="index.php?page=logout" class="logout-form">
+          <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+          <button type="submit" class="logout-link">&#8618; Keluar</button>
+        </form>
       </div>
     </aside>

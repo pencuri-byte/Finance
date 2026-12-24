@@ -62,9 +62,9 @@
                 <label for="acc-current-password">Password saat ini</label>
                 <input id="acc-current-password" name="current_password" type="password" required placeholder="Masukkan password saat ini" autocomplete="current-password">
                 <label for="acc-new-password">Password baru</label>
-                <input id="acc-new-password" name="new_password" type="password" minlength="8" required placeholder="Minimal 8 karakter" autocomplete="new-password">
+                <input id="acc-new-password" name="new_password" type="password" minlength="8" maxlength="72" required placeholder="Min 8 karakter: huruf besar, kecil, angka" autocomplete="new-password">
                 <label for="acc-confirm-password">Konfirmasi password baru</label>
-                <input id="acc-confirm-password" name="password_confirm" type="password" minlength="8" required placeholder="Ulangi password baru" autocomplete="new-password">
+                <input id="acc-confirm-password" name="password_confirm" type="password" minlength="8" maxlength="72" required placeholder="Ulangi password baru" autocomplete="new-password">
                 <p class="form-feedback" role="alert" hidden></p>
                 <div class="form-actions">
                   <button type="submit" class="btn btn-primary">Simpan password baru</button>

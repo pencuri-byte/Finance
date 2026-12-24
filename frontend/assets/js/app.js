@@ -218,6 +218,38 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     };
 
+    const validatePasswordStrength = (pw, isAdmin) => {
+      const minLen = isAdmin ? 10 : 8;
+      if (pw.length < minLen) {
+        return `Password minimal ${minLen} karakter.`;
+      }
+      if (pw.length > 72) {
+        return 'Password maksimal 72 karakter.';
+      }
+      const weakList = [
+        'password',
+        'password123',
+        '12345678',
+        '123456789',
+        'qwerty123',
+        'admin123',
+        'admin1234',
+        'financenote',
+        'financenote123',
+        'adminfinance123!',
+      ];
+      if (weakList.includes(pw.toLowerCase())) {
+        return 'Password terlalu umum atau masih menggunakan password default. Gunakan kombinasi yang lebih unik.';
+      }
+      if (!/[a-z]/.test(pw) || !/[A-Z]/.test(pw) || !/\d/.test(pw)) {
+        return 'Password wajib mengandung huruf besar, huruf kecil, dan angka.';
+      }
+      if (isAdmin && !/[^a-zA-Z0-9\s]/.test(pw)) {
+        return 'Password Administrator wajib mengandung minimal 1 simbol (contoh: ! @ # $ % & *).';
+      }
+      return null;
+    };
+
     form.addEventListener('input', clearFeedback);
     form.addEventListener('change', clearFeedback);
 
@@ -258,9 +290,10 @@ document.addEventListener('DOMContentLoaded', () => {
           showFeedback(email, 'Masukkan alamat email yang valid.');
           return;
         }
-        if (password && password.value.length < 8) {
+        const pwErr = validatePasswordStrength(password ? password.value : '', false);
+        if (password && pwErr) {
           event.preventDefault();
-          showFeedback(password, 'Password minimal 8 karakter.');
+          showFeedback(password, pwErr);
         }
       } else if (mode === 'otp') {
         const otpCode = form.querySelector('#otp-code');
@@ -278,9 +311,11 @@ document.addEventListener('DOMContentLoaded', () => {
       } else if (mode === 'reset') {
         const newPass = form.querySelector('#reset-password');
         const confirmPass = form.querySelector('#reset-confirm');
-        if (newPass && newPass.value.length < 8) {
+        const isStrongAdmin = form.dataset.strongAdmin === '1';
+        const pwErr = validatePasswordStrength(newPass ? newPass.value : '', isStrongAdmin);
+        if (newPass && pwErr) {
           event.preventDefault();
-          showFeedback(newPass, 'Password baru minimal 8 karakter.');
+          showFeedback(newPass, pwErr);
           return;
         }
         if (confirmPass && newPass && confirmPass.value !== newPass.value) {
@@ -315,14 +350,21 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentPass = form.querySelector('#acc-current-password');
         const newPass = form.querySelector('#acc-new-password');
         const confirmPass = form.querySelector('#acc-confirm-password');
+        const isStrongAdmin = form.dataset.strongAdmin === '1';
         if (currentPass && currentPass.value === '') {
           event.preventDefault();
           showFeedback(currentPass, 'Password saat ini wajib diisi.');
           return;
         }
-        if (newPass && newPass.value.length < 8) {
+        if (newPass && currentPass && newPass.value === currentPass.value) {
           event.preventDefault();
-          showFeedback(newPass, 'Password baru minimal 8 karakter.');
+          showFeedback(newPass, 'Password baru harus berbeda dari password saat ini.');
+          return;
+        }
+        const pwErr = validatePasswordStrength(newPass ? newPass.value : '', isStrongAdmin);
+        if (newPass && pwErr) {
+          event.preventDefault();
+          showFeedback(newPass, pwErr);
           return;
         }
         if (confirmPass && newPass && confirmPass.value !== newPass.value) {

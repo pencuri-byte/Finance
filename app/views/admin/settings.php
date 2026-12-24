@@ -7,6 +7,12 @@
             <a class="btn btn-light" href="index.php?page=admin_users">&larr; Kembali ke Kelola Akun</a>
           </div>
 
+          <?php if (!empty($usingDefaultPassword)): ?>
+            <div class="alert alert-warning default-pass-alert" role="alert">
+              <span>&#9888; Password Administrator masih bawaan awal. Segera ganti dengan kombinasi kuat minimal 10 karakter (huruf besar, kecil, angka, dan simbol).</span>
+            </div>
+          <?php endif; ?>
+
           <section class="privacy-banner" role="note">
             <span class="privacy-icon" aria-hidden="true">&#128272;</span>
             <p>
@@ -65,19 +71,56 @@
 
             <section id="section-password" class="panel settings-full">
               <h3>Ubah password sendiri</h3>
-              <form id="changePasswordForm" method="post" action="index.php?page=admin_settings" class="form-stack account-form" data-validate="change-password">
+              <form id="changePasswordForm" method="post" action="index.php?page=admin_settings" class="form-stack account-form" data-validate="change-password" data-strong-admin="1">
                 <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                 <input type="hidden" name="action" value="update_password">
                 <label for="acc-current-password">Password saat ini</label>
                 <input id="acc-current-password" name="current_password" type="password" required placeholder="Masukkan password saat ini" autocomplete="current-password">
                 <label for="acc-new-password">Password baru</label>
-                <input id="acc-new-password" name="new_password" type="password" minlength="8" required placeholder="Minimal 8 karakter" autocomplete="new-password">
+                <input id="acc-new-password" name="new_password" type="password" minlength="10" maxlength="72" required placeholder="Min 10 karakter: huruf besar, kecil, angka, simbol" autocomplete="new-password">
                 <label for="acc-confirm-password">Konfirmasi password baru</label>
-                <input id="acc-confirm-password" name="password_confirm" type="password" minlength="8" required placeholder="Ulangi password baru" autocomplete="new-password">
+                <input id="acc-confirm-password" name="password_confirm" type="password" minlength="10" maxlength="72" required placeholder="Ulangi password baru" autocomplete="new-password">
                 <p class="form-feedback" role="alert" hidden></p>
                 <div class="form-actions">
                   <button type="submit" class="btn btn-primary">Simpan password baru</button>
                 </div>
               </form>
+            </section>
+
+            <section id="section-security-logs" class="panel settings-full">
+              <div class="panel-head">
+                <div>
+                  <h3>Log Aktivitas Keamanan Terbaru</h3>
+                  <p class="muted">10 kejadian keamanan terakhir (tanpa mencatat password, OTP, atau transaksi pengguna).</p>
+                </div>
+              </div>
+              <?php if (empty($securityLogs)): ?>
+                <p class="empty-state">Belum ada log aktivitas keamanan tercatat.</p>
+              <?php else: ?>
+                <div class="table-wrap">
+                  <table class="security-log-table">
+                    <thead>
+                      <tr>
+                        <th>WAKTU</th>
+                        <th>EVENT</th>
+                        <th>AKUN</th>
+                        <th>IP</th>
+                        <th>DETAIL</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <?php foreach ($securityLogs as $log): ?>
+                        <tr>
+                          <td class="nowrap"><?= e((string)($log['created_at'] ?? '-')) ?></td>
+                          <td><span class="event-badge"><?= e((string)($log['event_type'] ?? 'event')) ?></span></td>
+                          <td><?= !empty($log['username']) ? '@' . e((string)$log['username']) : '<span class="muted">-</span>' ?></td>
+                          <td class="nowrap"><code><?= e((string)($log['ip_address'] ?? '-')) ?></code></td>
+                          <td><?= e((string)($log['detail'] ?? '-')) ?></td>
+                        </tr>
+                      <?php endforeach; ?>
+                    </tbody>
+                  </table>
+                </div>
+              <?php endif; ?>
             </section>
           </div>

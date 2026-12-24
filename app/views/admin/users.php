@@ -6,6 +6,13 @@
             </div>
           </div>
 
+          <?php if (!empty($usingDefaultPassword)): ?>
+            <div class="alert alert-warning default-pass-alert" role="alert">
+              <span>&#9888; Akun Administrator masih menggunakan password bawaan.</span>
+              <a href="index.php?page=admin_settings#section-password">Ganti password sekarang &rarr;</a>
+            </div>
+          <?php endif; ?>
+
           <section class="summary-grid" aria-label="Ringkasan statistik panel admin">
             <article class="summary-card balance-card">
               <span>Total Akun Pengguna</span>
