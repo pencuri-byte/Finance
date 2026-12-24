@@ -3,21 +3,9 @@ declare(strict_types=1);
 
 require_once APP_PATH . '/models/AdminModel.php';
 require_once APP_PATH . '/models/UserModel.php';
+require_once APP_PATH . '/models/SecurityLogModel.php';
 
 class AdminController {
-    private static function removeOldAvatarFile(?string $relativePath): void {
-        if (!is_string($relativePath) || $relativePath === '') {
-            return;
-        }
-        if (!str_starts_with($relativePath, 'frontend/assets/uploads/avatars/')) {
-            return;
-        }
-        $fullPath = BASE_PATH . '/' . $relativePath;
-        if (is_file($fullPath)) {
-            @unlink($fullPath);
-        }
-    }
-
     public static function users(PDO $pdo): void {
         require_admin();
 
@@ -37,6 +25,7 @@ class AdminController {
 
                 AdminModel::setUserActiveStatus($pdo, $targetId, $nextStatus);
                 $statusLabel = $nextStatus ? 'diaktifkan' : 'dinonaktifkan';
+                SecurityLogModel::log($pdo, (int)$_SESSION['user_id'], 'admin_toggle_user', "Akun @{$target['username']} {$statusLabel}.");
                 set_flash('Akun @' . $target['username'] . ' berhasil ' . $statusLabel . '.', 'success');
                 redirect('index.php?page=admin_users');
             }
@@ -64,6 +53,7 @@ class AdminController {
                 }
 
                 AdminModel::updateUserRecoveryEmail($pdo, $targetId, $newEmail);
+                SecurityLogModel::log($pdo, (int)$_SESSION['user_id'], 'admin_update_email', "Email pemulihan @{$target['username']} diperbarui.");
                 set_flash('Email pemulihan akun @' . $target['username'] . ' berhasil diperbarui menjadi ' . $newEmail . '.', 'success');
                 redirect('index.php?page=admin_users');
             }
@@ -112,6 +102,8 @@ class AdminController {
         $stats = AdminModel::getUserStats($pdo);
         $users = AdminModel::getUsersFiltered($pdo, $q, $statusFilter);
         $defaultCategories = AdminModel::getDefaultCategories($pdo);
+        $currentAdmin = UserModel::findById($pdo, (int)$_SESSION['user_id']);
+        $usingDefaultPassword = $currentAdmin ? password_verify('AdminFinance123!', (string)$currentAdmin['password']) : false;
 
         render_view('admin/users', [
             'page' => 'admin_users',
@@ -122,6 +114,7 @@ class AdminController {
             'q' => $q,
             'statusFilter' => $statusFilter,
             'editEmailUser' => $editEmailUser,
+            'usingDefaultPassword' => $usingDefaultPassword,
         ]);
     }
 
@@ -200,7 +193,8 @@ class AdminController {
         $adminId = (int)$_SESSION['user_id'];
         $accountUser = UserModel::findById($pdo, $adminId);
         if (!$accountUser) {
-            redirect('index.php?page=logout');
+            destroy_session_completely();
+            redirect('index.php?page=login');
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -221,60 +215,26 @@ class AdminController {
 
             if ($action === 'update_photo') {
                 $file = $_FILES['foto_profil'] ?? null;
-                if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                if (!is_array($file)) {
                     set_flash('Pilih file foto terlebih dahulu.', 'danger');
                     redirect('index.php?page=admin_settings#section-photo');
                 }
-                if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
-                    set_flash('Upload foto gagal (maksimal ukuran 2 MB).', 'danger');
+
+                $upload = process_and_save_avatar($file, 'avatar_admin', $adminId);
+                if (!$upload['success']) {
+                    set_flash($upload['error'], 'danger');
                     redirect('index.php?page=admin_settings#section-photo');
                 }
 
-                $size = (int)($file['size'] ?? 0);
-                $tmpPath = (string)($file['tmp_name'] ?? '');
-                if ($size <= 0 || $size > 2 * 1024 * 1024 || $tmpPath === '' || !is_uploaded_file($tmpPath)) {
-                    set_flash('Ukuran foto maksimal 2 MB.', 'danger');
-                    redirect('index.php?page=admin_settings#section-photo');
-                }
-
-                $allowedMime = [
-                    'image/jpeg' => 'jpg',
-                    'image/png' => 'png',
-                    'image/webp' => 'webp',
-                ];
-                $finfo = new finfo(FILEINFO_MIME_TYPE);
-                $mime = (string)$finfo->file($tmpPath);
-                $imgInfo = @getimagesize($tmpPath);
-
-                if (!isset($allowedMime[$mime]) || $imgInfo === false || ($imgInfo[0] ?? 0) <= 0 || ($imgInfo[1] ?? 0) <= 0) {
-                    set_flash('Format foto harus JPG, PNG, atau WebP yang valid.', 'danger');
-                    redirect('index.php?page=admin_settings#section-photo');
-                }
-
-                $uploadDir = BASE_PATH . '/frontend/assets/uploads/avatars';
-                if (!is_dir($uploadDir) && !mkdir($uploadDir, 0755, true)) {
-                    set_flash('Gagal menyiapkan folder upload foto.', 'danger');
-                    redirect('index.php?page=admin_settings#section-photo');
-                }
-
-                $filename = 'avatar_admin_' . $adminId . '_' . bin2hex(random_bytes(8)) . '.' . $allowedMime[$mime];
-                $destPath = $uploadDir . '/' . $filename;
-                $relPath = 'frontend/assets/uploads/avatars/' . $filename;
-
-                if (!move_uploaded_file($tmpPath, $destPath)) {
-                    set_flash('Gagal menyimpan file foto ke server.', 'danger');
-                    redirect('index.php?page=admin_settings#section-photo');
-                }
-
-                self::removeOldAvatarFile($accountUser['foto_profil'] ?? null);
-                UserModel::updatePhoto($pdo, $adminId, $relPath);
-                $_SESSION['foto_profil'] = $relPath;
+                remove_old_avatar_file($accountUser['foto_profil'] ?? null);
+                UserModel::updatePhoto($pdo, $adminId, $upload['path']);
+                $_SESSION['foto_profil'] = $upload['path'];
                 set_flash('Foto profil Administrator berhasil diperbarui.', 'success');
                 redirect('index.php?page=admin_settings#section-photo');
             }
 
             if ($action === 'delete_photo') {
-                self::removeOldAvatarFile($accountUser['foto_profil'] ?? null);
+                remove_old_avatar_file($accountUser['foto_profil'] ?? null);
                 UserModel::updatePhoto($pdo, $adminId, null);
                 $_SESSION['foto_profil'] = null;
                 set_flash('Foto profil Administrator berhasil dihapus.', 'success');
@@ -289,8 +249,13 @@ class AdminController {
                 set_flash('Password saat ini tidak sesuai.', 'danger');
                 redirect('index.php?page=admin_settings#section-password');
             }
-            if (strlen($newPass) < 8) {
-                set_flash('Password baru minimal 8 karakter.', 'danger');
+            if ($newPass === $currentPass) {
+                set_flash('Password baru harus berbeda dari password saat ini.', 'danger');
+                redirect('index.php?page=admin_settings#section-password');
+            }
+            $passError = validate_password_strength($newPass, true);
+            if ($passError !== null) {
+                set_flash($passError, 'danger');
                 redirect('index.php?page=admin_settings#section-password');
             }
             if ($newPass !== $confirmPass) {
@@ -300,15 +265,22 @@ class AdminController {
 
             UserModel::updatePassword($pdo, $adminId, password_hash($newPass, PASSWORD_DEFAULT));
             session_regenerate_id(true);
+            $_SESSION['_regenerated_at'] = time();
+            SecurityLogModel::log($pdo, $adminId, 'password_changed', 'Password akun Administrator diperbarui.');
             set_flash('Password akun Administrator berhasil diperbarui.', 'success');
             redirect('index.php?page=admin_settings#section-password');
         }
+
+        $usingDefaultPassword = password_verify('AdminFinance123!', (string)$accountUser['password']);
+        $securityLogs = SecurityLogModel::getRecentEvents($pdo, 10);
 
         render_view('admin/settings', [
             'page' => 'admin_settings',
             'pageTitle' => 'Mengatur Akun Admin - FinanceNote',
             'accountUser' => $accountUser,
             'adminOtpEmail' => admin_otp_email(),
+            'usingDefaultPassword' => $usingDefaultPassword,
+            'securityLogs' => $securityLogs,
         ]);
     }
 }

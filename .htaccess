@@ -1,7 +1,7 @@
 DirectoryIndex index.php
 Options -Indexes
 
-<FilesMatch "^(\.env(\..*)?|\.gitignore|\.htaccess)$">
+<FilesMatch "^(\.env(\..*)?|\.gitignore|\.htaccess|README\.md|.*\.(sql|log|bak|ini))$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

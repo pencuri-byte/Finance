@@ -7,7 +7,7 @@
           <label for="reg-email">Email</label>
           <input id="reg-email" name="email" type="email" maxlength="120" required placeholder="nama@email.com" autocomplete="email">
           <label for="reg-password">Password</label>
-          <input id="reg-password" name="password" type="password" minlength="8" required placeholder="Minimal 8 karakter">
+          <input id="reg-password" name="password" type="password" minlength="8" maxlength="72" required placeholder="Min 8 karakter: huruf besar, kecil, angka" autocomplete="new-password">
           <p class="form-feedback" role="alert" hidden></p>
           <button type="submit" class="btn btn-primary btn-full">Buat akun</button>
         </form>

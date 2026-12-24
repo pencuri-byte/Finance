@@ -6,43 +6,11 @@ require_once APP_PATH . '/models/UserModel.php';
 require_once APP_PATH . '/models/OtpModel.php';
 require_once APP_PATH . '/models/CategoryModel.php';
 require_once APP_PATH . '/models/SchemaModel.php';
+require_once APP_PATH . '/models/RateLimitModel.php';
+require_once APP_PATH . '/models/SecurityLogModel.php';
 
 class AuthController {
-    private const MAX_LOGIN_ATTEMPTS = 5;
-    private const LOGIN_WINDOW_SECONDS = 300;
-    private const LOGIN_LOCK_SECONDS = 60;
-
-    private static function checkLoginThrottle(): ?int {
-        $state = $_SESSION['_login_throttle'] ?? ['count' => 0, 'first_at' => 0, 'locked_until' => 0];
-        $now = time();
-        if (($state['locked_until'] ?? 0) > $now) {
-            return (int)$state['locked_until'] - $now;
-        }
-        if (($state['first_at'] ?? 0) > 0 && ($now - (int)$state['first_at']) > self::LOGIN_WINDOW_SECONDS) {
-            unset($_SESSION['_login_throttle']);
-        }
-        return null;
-    }
-
-    private static function recordFailedLogin(): ?int {
-        $now = time();
-        $state = $_SESSION['_login_throttle'] ?? ['count' => 0, 'first_at' => $now, 'locked_until' => 0];
-        if (($state['first_at'] ?? 0) === 0 || ($now - (int)$state['first_at']) > self::LOGIN_WINDOW_SECONDS) {
-            $state = ['count' => 0, 'first_at' => $now, 'locked_until' => 0];
-        }
-        $state['count'] = (int)$state['count'] + 1;
-        $lockedFor = null;
-        if ($state['count'] >= self::MAX_LOGIN_ATTEMPTS) {
-            $state['locked_until'] = $now + self::LOGIN_LOCK_SECONDS;
-            $lockedFor = self::LOGIN_LOCK_SECONDS;
-        }
-        $_SESSION['_login_throttle'] = $state;
-        return $lockedFor;
-    }
-
-    private static function clearLoginThrottle(): void {
-        unset($_SESSION['_login_throttle']);
-    }
+    private const DUMMY_BCRYPT_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
 
     private static function otpPurposeLabel(string $purpose): string {
         return match ($purpose) {
@@ -74,9 +42,10 @@ class AuthController {
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verify_csrf();
 
-            $waitSeconds = self::checkLoginThrottle();
-            if ($waitSeconds !== null) {
-                set_flash("Terlalu banyak percobaan login gagal. Coba lagi dalam {$waitSeconds} detik.", 'warning');
+            $ip = client_ip();
+            $ipLock = RateLimitModel::check($pdo, 'login_ip', $ip, 600);
+            if ($ipLock !== null) {
+                set_flash("Terlalu banyak percobaan login dari jaringan Anda. Coba lagi dalam {$ipLock} detik.", 'warning');
                 redirect('index.php?page=login');
             }
 
@@ -88,18 +57,34 @@ class AuthController {
                 redirect('index.php?page=login');
             }
 
+            $accountKey = $ip . '|' . strtolower($identifier);
+            $acctLock = RateLimitModel::check($pdo, 'login_account', $accountKey, 300);
+            if ($acctLock !== null) {
+                set_flash("Terlalu banyak percobaan login gagal. Coba lagi dalam {$acctLock} detik.", 'warning');
+                redirect('index.php?page=login');
+            }
+
             $user = UserModel::findByIdentifier($pdo, $identifier);
-            if (!$user || !password_verify($password, $user['password'])) {
-                $lockedFor = self::recordFailedLogin();
+            $passwordHash = $user ? (string)$user['password'] : self::DUMMY_BCRYPT_HASH;
+            $passwordValid = password_verify($password, $passwordHash) && $user !== null;
+
+            if (!$passwordValid) {
+                $lockedIp = RateLimitModel::hit($pdo, 'login_ip', $ip, 15, 600, 300);
+                $lockedAcct = RateLimitModel::hit($pdo, 'login_account', $accountKey, 5, 300, 120);
+                $lockedFor = $lockedAcct ?? $lockedIp;
+
+                $safeId = mb_substr($identifier, 0, 60);
                 if ($lockedFor !== null) {
-                    set_flash("Terlalu banyak percobaan login gagal. Akun dikunci sementara selama {$lockedFor} detik.", 'danger');
+                    SecurityLogModel::log($pdo, $user ? (int)$user['id_user'] : null, 'login_locked', "Login dikunci {$lockedFor}s untuk {$safeId}.");
+                    set_flash("Terlalu banyak percobaan login gagal. Akses dikunci sementara selama {$lockedFor} detik.", 'danger');
                 } else {
+                    SecurityLogModel::log($pdo, $user ? (int)$user['id_user'] : null, 'login_failed', "Percobaan login gagal untuk {$safeId}.");
                     set_flash('Username/email atau password salah.', 'danger');
                 }
                 redirect('index.php?page=login');
             }
 
-            self::clearLoginThrottle();
+            RateLimitModel::clear($pdo, 'login_account', $accountKey);
 
             $userId = (int)$user['id_user'];
             $role = (($user['role'] ?? 'user') === 'admin') ? 'admin' : 'user';
@@ -107,6 +92,7 @@ class AuthController {
             $userEmail = trim((string)($user['email'] ?? ''));
 
             if ($isActive === 0) {
+                SecurityLogModel::log($pdo, $userId, 'login_blocked_inactive', 'Login ditolak karena akun nonaktif.');
                 set_flash('Akun Anda sedang dinonaktifkan oleh Administrator.', 'danger');
                 redirect('index.php?page=login');
             }
@@ -116,10 +102,12 @@ class AuthController {
                 $adminOtpEmail = admin_otp_email();
                 $mailResult = self::issueAndSendOtp($pdo, $userId, $adminOtpEmail, (string)$user['nama_user'], 'login');
                 if (!$mailResult['success']) {
+                    SecurityLogModel::log($pdo, $userId, 'admin_otp_failed', 'Gagal mengirim OTP login Administrator.');
                     set_flash('Gagal mengirim kode OTP login Administrator: ' . $mailResult['error'], 'danger');
                     redirect('index.php?page=login');
                 }
 
+                SecurityLogModel::log($pdo, $userId, 'admin_otp_sent', 'OTP 2FA login Administrator dikirim ke email sistem.');
                 $_SESSION['otp_pending'] = [
                     'user_id' => $userId,
                     'username' => $user['username'],
@@ -155,12 +143,7 @@ class AuthController {
 
             CategoryModel::seedDefaultsIfNeeded($pdo, $userId);
             unset($_SESSION['otp_pending'], $_SESSION['reset_verified']);
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = $userId;
-            $_SESSION['username'] = $user['username'];
-            $_SESSION['nama_user'] = $user['nama_user'];
-            $_SESSION['foto_profil'] = $user['foto_profil'] ?: null;
-            $_SESSION['role'] = 'user';
+            init_authenticated_session($user, 'user');
             $_SESSION['_categories_seeded'] = true;
             redirect('index.php?page=dashboard');
         }
@@ -178,14 +161,27 @@ class AuthController {
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verify_csrf();
+            $ip = client_ip();
+            $regLock = RateLimitModel::check($pdo, 'register_ip', $ip, 900);
+            if ($regLock !== null) {
+                set_flash("Terlalu banyak percobaan pendaftaran. Coba lagi dalam {$regLock} detik.", 'warning');
+                redirect('index.php?page=register');
+            }
+
             $username = trim((string)($_POST['username'] ?? ''));
             $email = strtolower(trim((string)($_POST['email'] ?? '')));
             $nama = trim((string)($_POST['nama_user'] ?? ''));
             $password = (string)($_POST['password'] ?? '');
 
             if ($username === '' || $nama === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-                mb_strlen($username) > 50 || mb_strlen($email) > 120 || mb_strlen($nama) > 100 || strlen($password) < 8) {
-                set_flash('Lengkapi data dengan benar (email valid, password min 8 karakter).', 'danger');
+                mb_strlen($username) > 50 || mb_strlen($email) > 120 || mb_strlen($nama) > 100) {
+                set_flash('Lengkapi data dengan benar (email valid, username maks 50 karakter).', 'danger');
+                redirect('index.php?page=register');
+            }
+
+            $passError = validate_password_strength($password, false);
+            if ($passError !== null) {
+                set_flash($passError, 'danger');
                 redirect('index.php?page=register');
             }
 
@@ -193,6 +189,8 @@ class AuthController {
                 set_flash('Username atau email tersebut dicadangkan untuk sistem Administrator.', 'danger');
                 redirect('index.php?page=register');
             }
+
+            RateLimitModel::hit($pdo, 'register_ip', $ip, 5, 900, 600);
 
             try {
                 $matches = UserModel::findMatchesByUsernameOrEmail($pdo, $username, $email);
@@ -246,28 +244,47 @@ class AuthController {
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             verify_csrf();
-            $identifier = trim((string)($_POST['identifier'] ?? ''));
+            $ip = client_ip();
+            $ipLock = RateLimitModel::check($pdo, 'forgot_ip', $ip, 900);
+            if ($ipLock !== null) {
+                set_flash("Terlalu banyak permintaan reset password. Coba lagi dalam {$ipLock} detik.", 'warning');
+                redirect('index.php?page=forgot_password');
+            }
 
+            $identifier = trim((string)($_POST['identifier'] ?? ''));
             if ($identifier === '') {
                 set_flash('Masukkan email atau username Anda.', 'danger');
                 redirect('index.php?page=forgot_password');
             }
 
+            $acctKey = $ip . '|' . strtolower($identifier);
+            $acctLock = RateLimitModel::check($pdo, 'forgot_account', $acctKey, 600);
+            if ($acctLock !== null) {
+                set_flash("Harap tunggu {$acctLock} detik sebelum meminta kode OTP reset password lagi.", 'warning');
+                redirect('index.php?page=forgot_password');
+            }
+
+            RateLimitModel::hit($pdo, 'forgot_ip', $ip, 8, 900, 600);
+            RateLimitModel::hit($pdo, 'forgot_account', $acctKey, 3, 600, 300);
+
+            $genericMsg = 'Permintaan reset diproses. Jika akun terdaftar dan memiliki email aktif, kode OTP telah dikirim ke email tersebut.';
             $user = UserModel::findByIdentifier($pdo, $identifier);
             if (!$user) {
-                set_flash('Akun dengan email atau username tersebut tidak ditemukan.', 'danger');
+                SecurityLogModel::log($pdo, null, 'password_reset_unknown', 'Permintaan reset untuk akun tidak dikenal.');
+                set_flash($genericMsg, 'info');
                 redirect('index.php?page=forgot_password');
             }
 
             $role = (($user['role'] ?? 'user') === 'admin') ? 'admin' : 'user';
             if ($role === 'user' && (int)($user['is_active'] ?? 1) === 0) {
-                set_flash('Akun Anda sedang dinonaktifkan. Hubungi Administrator untuk mengaktifkan kembali.', 'danger');
+                SecurityLogModel::log($pdo, (int)$user['id_user'], 'password_reset_blocked', 'Permintaan reset ditolak karena akun nonaktif.');
+                set_flash($genericMsg, 'info');
                 redirect('index.php?page=forgot_password');
             }
 
             $userEmail = $role === 'admin' ? admin_otp_email() : trim((string)($user['email'] ?? ''));
             if ($userEmail === '') {
-                set_flash('Akun tersebut belum memiliki email terdaftar untuk menerima OTP. Hubungi Administrator untuk bantuan pemulihan email.', 'danger');
+                set_flash($genericMsg, 'info');
                 redirect('index.php?page=forgot_password');
             }
 
@@ -285,7 +302,8 @@ class AuthController {
             ];
 
             if ($mailResult['success']) {
-                set_flash('Kode OTP reset password telah dikirim ke email Anda.', 'success');
+                SecurityLogModel::log($pdo, $userId, 'password_reset_requested', 'OTP reset password dikirim.');
+                set_flash($genericMsg, 'success');
             } else {
                 set_flash('Gagal mengirim kode OTP: ' . $mailResult['error'], 'danger');
             }
@@ -343,6 +361,13 @@ class AuthController {
             }
 
             if ($action === 'verify') {
+                $otpRateKey = client_ip() . '|' . $userId . '|' . $purpose;
+                $otpLock = RateLimitModel::check($pdo, 'otp_verify', $otpRateKey, 900);
+                if ($otpLock !== null) {
+                    set_flash("Terlalu banyak percobaan OTP gagal. Coba lagi dalam {$otpLock} detik.", 'warning');
+                    redirect('index.php?page=otp');
+                }
+
                 $otpInput = trim((string)($_POST['otp_code'] ?? ''));
                 if (!preg_match('/^\d{6}$/', $otpInput)) {
                     set_flash('Kode OTP harus berupa 6 digit angka.', 'danger');
@@ -365,6 +390,7 @@ class AuthController {
 
                 if (!password_verify($otpInput, $row['otp_hash'])) {
                     OtpModel::incrementAttempts($pdo, (int)$row['id_otp']);
+                    RateLimitModel::hit($pdo, 'otp_verify', $otpRateKey, 8, 900, 300);
                     $sisa = 5 - ((int)$row['percobaan'] + 1);
                     set_flash(
                         $sisa > 0
@@ -375,6 +401,8 @@ class AuthController {
                     redirect('index.php?page=otp');
                 }
 
+                RateLimitModel::clear($pdo, 'otp_verify', $otpRateKey);
+
                 if ($purpose === 'reset_password') {
                     OtpModel::deleteByPurpose($pdo, $userId, 'reset_password');
                     unset($_SESSION['otp_pending']);
@@ -382,6 +410,7 @@ class AuthController {
                         'user_id' => $userId,
                         'username' => $pending['username'],
                         'email' => $pending['email'],
+                        'role' => ($pending['role'] ?? 'user') === 'admin' ? 'admin' : 'user',
                         'expires_at' => time() + 600,
                     ];
                     set_flash('Kode OTP terverifikasi. Silakan buat password baru.', 'success');
@@ -398,12 +427,8 @@ class AuthController {
 
                     OtpModel::deleteByPurpose($pdo, $userId, 'login');
                     unset($_SESSION['otp_pending'], $_SESSION['reset_verified']);
-                    session_regenerate_id(true);
-                    $_SESSION['user_id'] = $userId;
-                    $_SESSION['username'] = $adminUser['username'];
-                    $_SESSION['nama_user'] = $adminUser['nama_user'];
-                    $_SESSION['foto_profil'] = $adminUser['foto_profil'] ?: null;
-                    $_SESSION['role'] = 'admin';
+                    init_authenticated_session($adminUser, 'admin');
+                    SecurityLogModel::log($pdo, $userId, 'admin_login_success', 'Login Administrator berhasil (2FA OTP terverifikasi).');
                     redirect('index.php?page=admin_users');
                 }
 
@@ -412,12 +437,12 @@ class AuthController {
                 CategoryModel::seedDefaultsIfNeeded($pdo, $userId);
 
                 unset($_SESSION['otp_pending']);
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = $userId;
-                $_SESSION['username'] = $pending['username'];
-                $_SESSION['nama_user'] = $pending['nama_user'];
-                $_SESSION['foto_profil'] = null;
-                $_SESSION['role'] = 'user';
+                init_authenticated_session([
+                    'id_user' => $userId,
+                    'username' => $pending['username'],
+                    'nama_user' => $pending['nama_user'],
+                    'foto_profil' => null,
+                ], 'user');
                 $_SESSION['_categories_seeded'] = true;
                 redirect('index.php?page=dashboard');
             }
@@ -461,9 +486,11 @@ class AuthController {
 
             $newPass = (string)($_POST['password'] ?? '');
             $confirmPass = (string)($_POST['password_confirm'] ?? '');
+            $isAdminReset = (($resetSession['role'] ?? 'user') === 'admin');
 
-            if (strlen($newPass) < 8) {
-                set_flash('Password baru minimal 8 karakter.', 'danger');
+            $passError = validate_password_strength($newPass, $isAdminReset);
+            if ($passError !== null) {
+                set_flash($passError, 'danger');
                 redirect('index.php?page=reset_password');
             }
             if ($newPass !== $confirmPass) {
@@ -474,6 +501,11 @@ class AuthController {
             $userId = (int)$resetSession['user_id'];
             UserModel::updatePassword($pdo, $userId, password_hash($newPass, PASSWORD_DEFAULT), true);
             OtpModel::deleteAllForUser($pdo, $userId);
+            RateLimitModel::clear($pdo, 'login_account', client_ip() . '|' . strtolower((string)($resetSession['username'] ?? '')));
+            if (!empty($resetSession['email'])) {
+                RateLimitModel::clear($pdo, 'login_account', client_ip() . '|' . strtolower((string)$resetSession['email']));
+            }
+            SecurityLogModel::log($pdo, $userId, 'password_reset', 'Password berhasil direset melalui OTP email.');
 
             unset($_SESSION['reset_verified'], $_SESSION['otp_pending']);
             set_flash('Password berhasil direset. Silakan login dengan password baru Anda.', 'success');
@@ -489,21 +521,19 @@ class AuthController {
         ], 'auth');
     }
 
-    public static function logout(): void {
-        $_SESSION = [];
-        if (ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-            setcookie(
-                session_name(),
-                '',
-                time() - 42000,
-                $params['path'],
-                $params['domain'],
-                $params['secure'],
-                $params['httponly']
-            );
+    public static function logout(PDO $pdo): void {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            $fallback = isset($_SESSION['user_id'])
+                ? (is_admin() ? 'admin_users' : 'dashboard')
+                : 'login';
+            redirect('index.php?page=' . $fallback);
         }
-        session_destroy();
+
+        verify_csrf();
+        if (!empty($_SESSION['user_id']) && is_admin()) {
+            SecurityLogModel::log($pdo, (int)$_SESSION['user_id'], 'admin_logout', 'Administrator keluar dari panel admin.');
+        }
+        destroy_session_completely();
         redirect('index.php?page=login');
     }
 }

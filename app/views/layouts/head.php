@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($pageTitle ?? 'FinanceNote - Catatan Keuangan') ?></title>
-  <script>
+  <script nonce="<?= e(csp_nonce()) ?>">
     (function () {
       try {
         var saved = localStorage.getItem('financenote_theme');

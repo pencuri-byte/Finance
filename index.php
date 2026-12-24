@@ -2,10 +2,12 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/app/helpers/functions.php';
+send_security_headers(true);
 require_once APP_PATH . '/config/database.php';
 require_once APP_PATH . '/models/SchemaModel.php';
 require_once APP_PATH . '/models/UserModel.php';
 require_once APP_PATH . '/models/CategoryModel.php';
+require_once APP_PATH . '/models/SecurityLogModel.php';
 
 $homePage = isset($_SESSION['user_id'])
     ? (is_admin() ? 'admin_users' : 'dashboard')
@@ -41,21 +43,8 @@ if (!in_array($page, $validPages, true)) {
 if (!in_array($page, $publicPages, true) && $page !== 'logout') {
     require_login();
     SchemaModel::ensureSchema($pdo);
+    $sessionUser = enforce_session_security($pdo, false);
     $userId = (int)$_SESSION['user_id'];
-
-    $sessionUser = UserModel::findById($pdo, $userId);
-    if (!$sessionUser || (int)($sessionUser['is_active'] ?? 1) === 0) {
-        $_SESSION = [];
-        session_destroy();
-        session_start();
-        set_flash('Sesi berakhir atau akun Anda sedang dinonaktifkan oleh Administrator.', 'danger');
-        redirect('index.php?page=login');
-    }
-
-    $_SESSION['nama_user'] = $sessionUser['nama_user'];
-    $_SESSION['username'] = $sessionUser['username'];
-    $_SESSION['foto_profil'] = $sessionUser['foto_profil'] ?: null;
-    $_SESSION['role'] = (($sessionUser['role'] ?? 'user') === 'admin') ? 'admin' : 'user';
 
     if ($_SESSION['role'] === 'user' && empty($_SESSION['_categories_seeded'])) {
         CategoryModel::seedDefaultsIfNeeded($pdo, $userId);
@@ -75,7 +64,7 @@ if (in_array($page, ['login', 'register', 'otp', 'forgot_password', 'reset_passw
         'forgot_password' => AuthController::forgotPassword($pdo),
         'otp' => AuthController::otp($pdo),
         'reset_password' => AuthController::resetPassword($pdo),
-        'logout' => AuthController::logout(),
+        'logout' => AuthController::logout($pdo),
     };
 } elseif (in_array($page, $adminPages, true)) {
     require_admin();
