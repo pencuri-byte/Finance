@@ -71,4 +71,16 @@
                 </div>
               </form>
             </section>
+
+            <section class="panel settings-full help-panel">
+              <h3>Pusat Bantuan</h3>
+              <p class="muted">
+                Butuh bantuan terkait akun, lupa email pemulihan, atau kendala lainnya? Hubungi Administrator melalui email
+                <strong><?= e(support_email()) ?></strong>.
+              </p>
+              <div class="help-panel-actions">
+                <a class="btn btn-primary" href="<?= e(support_gmail_url('Bantuan Pengguna - FinanceNote', support_default_body('umum'))) ?>" target="_blank" rel="noopener noreferrer">&#9993; Hubungi via Gmail</a>
+                <a class="btn btn-light" href="<?= e(support_mailto_url('Bantuan Pengguna - FinanceNote', support_default_body('umum'))) ?>">Buka Aplikasi Email</a>
+              </div>
+            </section>
           </div>

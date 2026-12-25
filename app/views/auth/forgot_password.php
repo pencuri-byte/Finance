@@ -6,3 +6,7 @@
           <button type="submit" class="btn btn-primary btn-full">Kirim kode OTP</button>
         </form>
         <p class="auth-switch">Ingat password? <a href="index.php?page=login">Kembali ke Login</a></p>
+        <p class="auth-help-box">
+          Lupa atau kehilangan akses ke email akunmu?
+          <a href="<?= e(support_gmail_url('Bantuan Pemulihan Email - FinanceNote', support_default_body('forgot'))) ?>" target="_blank" rel="noopener noreferrer">Minta Bantuan via Gmail</a>
+        </p>

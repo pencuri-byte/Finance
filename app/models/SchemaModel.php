@@ -137,36 +137,56 @@ class SchemaModel {
         $adminCheckedInRequest = true;
 
         try {
-            $existingAdmin = $pdo->query("SELECT id_user FROM pengguna WHERE role = 'admin' LIMIT 1")->fetch();
-            if ($existingAdmin) {
-                return;
+            $existingAdmin = $pdo->query("SELECT id_user FROM pengguna WHERE role = 'admin' AND username = 'admin' LIMIT 1")->fetch();
+            if (!$existingAdmin) {
+                $adminByUsername = $pdo->prepare('SELECT id_user FROM pengguna WHERE username = ? LIMIT 1');
+                $adminByUsername->execute(['admin']);
+                $adminRow = $adminByUsername->fetch();
+
+                if ($adminRow) {
+                    $updAdmin = $pdo->prepare("UPDATE pengguna SET role = 'admin', is_verified = 1, is_active = 1 WHERE id_user = ?");
+                    $updAdmin->execute([(int)$adminRow['id_user']]);
+                } else {
+                    $adminEmail = admin_otp_email();
+                    $emailCheck = $pdo->prepare('SELECT id_user FROM pengguna WHERE email = ? LIMIT 1');
+                    $emailCheck->execute([$adminEmail]);
+                    $dbAdminEmail = $emailCheck->fetch() ? null : $adminEmail;
+
+                    $defaultPass = (string)env('ADMIN_DEFAULT_PASSWORD', 'AdminFinance123!');
+                    if ($defaultPass === '') {
+                        $defaultPass = 'AdminFinance123!';
+                    }
+
+                    $insAdmin = $pdo->prepare(
+                        "INSERT INTO pengguna (username, email, nama_user, password, role, is_verified, is_active)
+                         VALUES ('admin', ?, 'Admin Sistem', ?, 'admin', 1, 1)"
+                    );
+                    $insAdmin->execute([$dbAdminEmail, password_hash($defaultPass, PASSWORD_DEFAULT)]);
+                }
             }
 
-            $adminByUsername = $pdo->prepare('SELECT id_user FROM pengguna WHERE username = ? LIMIT 1');
-            $adminByUsername->execute(['admin']);
-            $adminRow = $adminByUsername->fetch();
+            if (admin_demo_enabled()) {
+                $demoUser = admin_demo_username();
+                $demoStmt = $pdo->prepare('SELECT id_user FROM pengguna WHERE username = ? LIMIT 1');
+                $demoStmt->execute([$demoUser]);
+                if (!$demoStmt->fetch()) {
+                    $demoEmailCandidate = 'admin.demo@financenote.local';
+                    $demoEmailCheck = $pdo->prepare('SELECT id_user FROM pengguna WHERE email = ? LIMIT 1');
+                    $demoEmailCheck->execute([$demoEmailCandidate]);
+                    $dbDemoEmail = $demoEmailCheck->fetch() ? null : $demoEmailCandidate;
 
-            if ($adminRow) {
-                $updAdmin = $pdo->prepare("UPDATE pengguna SET role = 'admin', is_verified = 1, is_active = 1 WHERE id_user = ?");
-                $updAdmin->execute([(int)$adminRow['id_user']]);
-                return;
+                    $demoPass = (string)env('ADMIN_DEMO_PASSWORD', 'AdminDemo123!');
+                    if ($demoPass === '') {
+                        $demoPass = 'AdminDemo123!';
+                    }
+
+                    $insDemo = $pdo->prepare(
+                        "INSERT INTO pengguna (username, email, nama_user, password, role, is_verified, is_active)
+                         VALUES (?, ?, 'Admin Demo (Penguji)', ?, 'admin', 1, 1)"
+                    );
+                    $insDemo->execute([$demoUser, $dbDemoEmail, password_hash($demoPass, PASSWORD_DEFAULT)]);
+                }
             }
-
-            $adminEmail = admin_otp_email();
-            $emailCheck = $pdo->prepare('SELECT id_user FROM pengguna WHERE email = ? LIMIT 1');
-            $emailCheck->execute([$adminEmail]);
-            $dbAdminEmail = $emailCheck->fetch() ? null : $adminEmail;
-
-            $defaultPass = (string)env('ADMIN_DEFAULT_PASSWORD', 'AdminFinance123!');
-            if ($defaultPass === '') {
-                $defaultPass = 'AdminFinance123!';
-            }
-
-            $insAdmin = $pdo->prepare(
-                "INSERT INTO pengguna (username, email, nama_user, password, role, is_verified, is_active)
-                 VALUES ('admin', ?, 'Admin Sistem', ?, 'admin', 1, 1)"
-            );
-            $insAdmin->execute([$dbAdminEmail, password_hash($defaultPass, PASSWORD_DEFAULT)]);
         } catch (PDOException $e) {
             // Abaikan bila tabel pengguna belum tersedia atau hak INSERT tidak ada.
         }

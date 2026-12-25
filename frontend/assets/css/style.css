@@ -2175,6 +2175,82 @@ html[data-theme="dark"] .avatar-tone-4 {
   white-space: nowrap;
 }
 
+.demo-otp-box {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px dashed var(--blue);
+  background: var(--surface-hover);
+  color: var(--text);
+  text-align: center;
+  display: grid;
+  gap: 6px;
+}
+
+.demo-otp-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--blue);
+}
+
+.demo-otp-code {
+  font-family: Manrope, Arial, sans-serif;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: 8px;
+  color: var(--navy);
+  padding-left: 8px;
+}
+
+.demo-otp-box small {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.auth-help-box {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.auth-help-box a {
+  color: var(--blue);
+  font-weight: 700;
+}
+
+.auth-help-box a:hover {
+  text-decoration: underline;
+}
+
+.help-panel p {
+  margin: 0 0 14px;
+  line-height: 1.6;
+}
+
+.help-panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.footer-help-link {
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.footer-help-link:hover {
+  text-decoration: underline;
+}
+
 .admin-shortcuts-grid {
   display: grid;
   grid-template-columns: 1fr;

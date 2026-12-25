@@ -116,6 +116,67 @@ function admin_otp_email(): string {
     return $configured;
 }
 
+function admin_demo_enabled(): bool {
+    $raw = strtolower(trim((string)env('ADMIN_DEMO_ENABLED', 'true')));
+    return !in_array($raw, ['0', 'false', 'off', 'no'], true);
+}
+
+function admin_demo_username(): string {
+    $raw = trim((string)env('ADMIN_DEMO_USERNAME', 'admin_demo'));
+    return $raw !== '' ? $raw : 'admin_demo';
+}
+
+function is_admin_demo_username(string $username): bool {
+    return admin_demo_enabled() && strtolower(trim($username)) === strtolower(admin_demo_username());
+}
+
+function support_email(): string {
+    $configured = strtolower(trim((string)env('SUPPORT_EMAIL', '')));
+    if ($configured !== '' && filter_var($configured, FILTER_VALIDATE_EMAIL)) {
+        return $configured;
+    }
+    return admin_otp_email();
+}
+
+function support_default_body(string $context = 'umum'): string {
+    $userInfo = '';
+    if (!empty($_SESSION['username'])) {
+        $nama = trim((string)($_SESSION['nama_user'] ?? ''));
+        $username = trim((string)$_SESSION['username']);
+        $userInfo = "Akun: {$nama} (@{$username})\n";
+    }
+
+    $intro = match ($context) {
+        'login' => "Halo Tim FinanceNote,\n\nSaya mengalami kendala saat login ke akun saya.",
+        'forgot' => "Halo Tim FinanceNote,\n\nSaya membutuhkan bantuan pemulihan email/password akun saya.",
+        'otp' => "Halo Tim FinanceNote,\n\nSaya mengalami kendala menerima atau memverifikasi kode OTP.",
+        default => "Halo Tim FinanceNote,\n\nSaya membutuhkan bantuan terkait aplikasi FinanceNote.",
+    };
+
+    return $intro . "\n" . $userInfo . "\nDetail kendala:\n";
+}
+
+function support_gmail_url(string $subject = 'Bantuan FinanceNote', string $body = ''): string {
+    $params = [
+        'view' => 'cm',
+        'fs' => '1',
+        'to' => support_email(),
+        'su' => $subject,
+    ];
+    if ($body !== '') {
+        $params['body'] = $body;
+    }
+    return 'https://mail.google.com/mail/?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+}
+
+function support_mailto_url(string $subject = 'Bantuan FinanceNote', string $body = ''): string {
+    $params = ['subject' => $subject];
+    if ($body !== '') {
+        $params['body'] = $body;
+    }
+    return 'mailto:' . support_email() . '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+}
+
 function is_admin(): bool {
     return !empty($_SESSION['user_id']) && (($_SESSION['role'] ?? 'user') === 'admin');
 }

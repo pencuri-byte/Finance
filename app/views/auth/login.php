@@ -11,3 +11,7 @@
           <button type="submit" class="btn btn-primary btn-full">Masuk</button>
         </form>
         <p class="auth-switch">Belum punya akun? <a href="index.php?page=register">Daftar sekarang</a></p>
+        <p class="auth-help-box">
+          Butuh bantuan login atau akun bermasalah?
+          <a href="<?= e(support_gmail_url('Bantuan Login / Akun - FinanceNote', support_default_body('login'))) ?>" target="_blank" rel="noopener noreferrer">Hubungi Bantuan via Gmail</a>
+        </p>

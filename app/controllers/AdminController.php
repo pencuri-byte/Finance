@@ -103,7 +103,10 @@ class AdminController {
         $users = AdminModel::getUsersFiltered($pdo, $q, $statusFilter);
         $defaultCategories = AdminModel::getDefaultCategories($pdo);
         $currentAdmin = UserModel::findById($pdo, (int)$_SESSION['user_id']);
-        $usingDefaultPassword = $currentAdmin ? password_verify('AdminFinance123!', (string)$currentAdmin['password']) : false;
+        $isDemoAdmin = $currentAdmin ? is_admin_demo_username((string)$currentAdmin['username']) : false;
+        $usingDefaultPassword = (!$isDemoAdmin && $currentAdmin)
+            ? password_verify('AdminFinance123!', (string)$currentAdmin['password'])
+            : false;
 
         render_view('admin/users', [
             'page' => 'admin_users',
@@ -241,6 +244,12 @@ class AdminController {
                 redirect('index.php?page=admin_settings#section-photo');
             }
 
+            $isDemoAdmin = is_admin_demo_username((string)($accountUser['username'] ?? ''));
+            if ($isDemoAdmin) {
+                set_flash('Password akun admin_demo dikunci agar tetap dapat digunakan selama masa penilaian.', 'warning');
+                redirect('index.php?page=admin_settings#section-password');
+            }
+
             $currentPass = (string)($_POST['current_password'] ?? '');
             $newPass = (string)($_POST['new_password'] ?? '');
             $confirmPass = (string)($_POST['password_confirm'] ?? '');
@@ -271,7 +280,8 @@ class AdminController {
             redirect('index.php?page=admin_settings#section-password');
         }
 
-        $usingDefaultPassword = password_verify('AdminFinance123!', (string)$accountUser['password']);
+        $isDemoAdmin = is_admin_demo_username((string)($accountUser['username'] ?? ''));
+        $usingDefaultPassword = $isDemoAdmin ? false : password_verify('AdminFinance123!', (string)$accountUser['password']);
         $securityLogs = SecurityLogModel::getRecentEvents($pdo, 10);
 
         render_view('admin/settings', [

@@ -1,3 +1,10 @@
+        <?php if (!empty($pending['is_demo_otp']) && !empty($pending['demo_otp_code'])): ?>
+          <div class="demo-otp-box" role="status">
+            <span class="demo-otp-label">Mode Demo Penilaian &middot; Kode OTP Admin Demo</span>
+            <strong class="demo-otp-code"><?= e((string)$pending['demo_otp_code']) ?></strong>
+            <small>Berlaku 5 menit. Akun <code>admin</code> utama tetap mengirim OTP asli ke email sistem.</small>
+          </div>
+        <?php endif; ?>
         <form id="otpForm" method="post" action="index.php?page=otp" class="form-stack" data-validate="otp">
           <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
           <input type="hidden" name="action" value="verify">
@@ -20,3 +27,7 @@
             <button type="submit" class="btn-link muted">Batal</button>
           </form>
         </div>
+        <p class="auth-help-box">
+          Kode OTP tidak masuk atau ada kendala?
+          <a href="<?= e(support_gmail_url('Kendala Kode OTP - FinanceNote', support_default_body('otp'))) ?>" target="_blank" rel="noopener noreferrer">Hubungi Bantuan via Gmail</a>
+        </p>

@@ -35,6 +35,16 @@ class AuthController {
         return $mailResult;
     }
 
+    private static function issueDemoOtp(PDO $pdo, int $userId, string $email, string $purpose): array {
+        $otp = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $expiryMinutes = max(1, min(60, (int)env('OTP_EXPIRY_MINUTES', '5')));
+        $otpHash = password_hash($otp, PASSWORD_DEFAULT);
+
+        OtpModel::createCode($pdo, $userId, $email, $otpHash, $purpose, $expiryMinutes);
+
+        return ['otp' => $otp, 'expiry' => $expiryMinutes];
+    }
+
     public static function login(PDO $pdo): void {
         SchemaModel::ensureSchema($pdo);
         SchemaModel::ensureAdminAccount($pdo);
@@ -97,8 +107,33 @@ class AuthController {
                 redirect('index.php?page=login');
             }
 
-            // Khusus Admin: WAJIB verifikasi OTP pada setiap login ke email sistem admin.
+            if (!admin_demo_enabled() && strtolower((string)$user['username']) === strtolower(admin_demo_username())) {
+                set_flash('Akun demo Administrator sedang dinonaktifkan.', 'danger');
+                redirect('index.php?page=login');
+            }
+
+            // Khusus Admin: WAJIB verifikasi OTP pada setiap login.
             if ($role === 'admin') {
+                if (is_admin_demo_username((string)$user['username'])) {
+                    $demoEmail = 'demo-otp@financenote.local';
+                    $demo = self::issueDemoOtp($pdo, $userId, $demoEmail, 'login');
+                    SecurityLogModel::log($pdo, $userId, 'admin_demo_otp_issued', 'OTP demo login admin_demo dibuat.');
+                    $_SESSION['otp_pending'] = [
+                        'user_id' => $userId,
+                        'username' => $user['username'],
+                        'nama_user' => $user['nama_user'],
+                        'foto_profil' => $user['foto_profil'] ?: null,
+                        'email' => $demoEmail,
+                        'role' => 'admin',
+                        'purpose' => 'login',
+                        'is_demo_otp' => true,
+                        'demo_otp_code' => $demo['otp'],
+                        'last_sent' => time(),
+                    ];
+                    set_flash('Mode Demo Penilaian: masukkan 6 digit kode OTP demo di bawah untuk masuk ke Panel Admin.', 'info');
+                    redirect('index.php?page=otp');
+                }
+
                 $adminOtpEmail = admin_otp_email();
                 $mailResult = self::issueAndSendOtp($pdo, $userId, $adminOtpEmail, (string)$user['nama_user'], 'login');
                 if (!$mailResult['success']) {
@@ -185,7 +220,9 @@ class AuthController {
                 redirect('index.php?page=register');
             }
 
-            if (strtolower($username) === 'admin' || $email === admin_otp_email()) {
+            if (strtolower($username) === 'admin' ||
+                strtolower($username) === strtolower(admin_demo_username()) ||
+                $email === admin_otp_email()) {
                 set_flash('Username atau email tersebut dicadangkan untuk sistem Administrator.', 'danger');
                 redirect('index.php?page=register');
             }
@@ -276,6 +313,10 @@ class AuthController {
             }
 
             $role = (($user['role'] ?? 'user') === 'admin') ? 'admin' : 'user';
+            if (strtolower((string)$user['username']) === strtolower(admin_demo_username())) {
+                set_flash($genericMsg, 'info');
+                redirect('index.php?page=forgot_password');
+            }
             if ($role === 'user' && (int)($user['is_active'] ?? 1) === 0) {
                 SecurityLogModel::log($pdo, (int)$user['id_user'], 'password_reset_blocked', 'Permintaan reset ditolak karena akun nonaktif.');
                 set_flash($genericMsg, 'info');
@@ -340,6 +381,20 @@ class AuthController {
             }
 
             if ($action === 'resend') {
+                if (!empty($pending['is_demo_otp']) && is_admin_demo_username((string)($pending['username'] ?? ''))) {
+                    $elapsed = time() - (int)($pending['last_sent'] ?? 0);
+                    if ($elapsed < 10) {
+                        $wait = 10 - $elapsed;
+                        set_flash("Tunggu {$wait} detik sebelum membuat kode OTP demo baru.", 'warning');
+                        redirect('index.php?page=otp');
+                    }
+                    $demo = self::issueDemoOtp($pdo, $userId, 'demo-otp@financenote.local', 'login');
+                    $_SESSION['otp_pending']['demo_otp_code'] = $demo['otp'];
+                    $_SESSION['otp_pending']['last_sent'] = time();
+                    set_flash('Kode OTP demo baru telah dibuat.', 'success');
+                    redirect('index.php?page=otp');
+                }
+
                 $emailTarget = ($purpose === 'login' && ($pending['role'] ?? 'user') === 'admin')
                     ? admin_otp_email()
                     : trim((string)$pending['email']);
@@ -457,11 +512,15 @@ class AuthController {
             $authHeading = 'Verifikasi kode OTP';
         }
 
+        $authSub = !empty($pending['is_demo_otp'])
+            ? 'Mode Demo Penilaian: masukkan 6 digit kode OTP di bawah untuk menyelesaikan verifikasi 2FA Administrator.'
+            : 'Masukkan 6 digit kode OTP yang dikirim ke ' . mask_email((string)($pending['email'] ?? '')) . '.';
+
         render_view('auth/otp', [
             'page' => 'otp',
             'pageTitle' => 'Verifikasi OTP - FinanceNote',
             'authHeading' => $authHeading,
-            'authSub' => 'Masukkan 6 digit kode OTP yang dikirim ke ' . mask_email((string)($pending['email'] ?? '')) . '.',
+            'authSub' => $authSub,
             'pending' => $pending,
         ], 'auth');
     }
