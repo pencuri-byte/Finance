@@ -31,7 +31,6 @@ $isSettingsActive = in_array($activePage, ['settings', 'account', 'admin_setting
           <a class="<?= $activePage === 'budgets' ? 'active' : '' ?>" href="index.php?page=budgets">&#9680; <span>Budget</span></a>
           <a class="<?= $activePage === 'history' ? 'active' : '' ?>" href="index.php?page=history">&#9719; <span>Riwayat</span></a>
           <a class="<?= $isSettingsActive ? 'active' : '' ?>" href="index.php?page=settings">&#9881; <span>Pengaturan</span></a>
-          <a class="nav-help-link" href="<?= e(support_gmail_url('Bantuan Pengguna - FinanceNote', support_default_body('umum'))) ?>" target="_blank" rel="noopener noreferrer">&#9993; <span>Bantuan</span></a>
         </nav>
       <?php endif; ?>
 

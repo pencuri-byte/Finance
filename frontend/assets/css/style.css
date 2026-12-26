@@ -2231,26 +2231,6 @@ html[data-theme="dark"] .avatar-tone-4 {
   text-decoration: underline;
 }
 
-.help-panel p {
-  margin: 0 0 14px;
-  line-height: 1.6;
-}
-
-.help-panel-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.footer-help-link {
-  color: var(--blue);
-  font-weight: 600;
-}
-
-.footer-help-link:hover {
-  text-decoration: underline;
-}
-
 .admin-shortcuts-grid {
   display: grid;
   grid-template-columns: 1fr;
